@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toTracks } from "../src/server/jellyfin.ts";
 import { parseVtt } from "../src/server/vtt.ts";
-import { linesAt } from "../web/cues.ts";
+import { activeAt, formatTime, lineToPlay } from "../web/cues.ts";
 import { chooseTrack } from "../web/settings.ts";
 
 describe("parseVtt", () => {
@@ -29,20 +29,43 @@ describe("parseVtt", () => {
   });
 });
 
-describe("linesAt", () => {
+describe("finding lines", () => {
   const cues = [
     { startMs: 1000, endMs: 2000, text: "a" },
     { startMs: 3000, endMs: 6000, text: "b" },
     { startMs: 4000, endMs: 5000, text: "c" },
+    { startMs: 8000, endMs: 9000, text: "d1" },
+    { startMs: 8000, endMs: 9500, text: "d2" },
   ];
+  const text = (indexes: number[]) => indexes.map((index) => cues[index]!.text).join();
+
   it.each([
-    [0, { previous: "", current: "", next: "a" }],
-    [1000, { previous: "", current: "a", next: "b" }],
-    [2500, { previous: "a", current: "", next: "b" }],
-    [4500, { previous: "a", current: "b\nc", next: "" }],
-    [5500, { previous: "c", current: "b", next: "" }],
-    [9000, { previous: "c", current: "", next: "" }],
-  ])("at %i ms", (at, expected) => expect(linesAt(cues, at)).toEqual(expected));
+    [0, ""],
+    [1000, "a"],
+    [2500, ""],
+    [4500, "b,c"],
+    [5500, "b"],
+    [8000, "d1,d2"],
+    [9200, "d2"],
+  ])("shows the lines at %i ms", (at, expected) => expect(text(activeAt(cues, at))).toBe(expected));
+
+  it.each([
+    // position, previous, replay, next
+    [0, "a", "a", "a"],
+    [1500, "a", "a", "b"],
+    [2500, "a", "a", "b"],
+    [4500, "b", "c", "d1"],
+    [8500, "c", "d1", undefined],
+    [2750, "a", "b", "c"], // in the lead-in after jumping to b
+  ])("jumps from %i ms", (at, previous, replay, next) => {
+    expect(lineToPlay(cues, at, -1)?.text).toBe(previous);
+    expect(lineToPlay(cues, at, 0)?.text).toBe(replay);
+    expect(lineToPlay(cues, at, 1)?.text).toBe(next);
+  });
+
+  it("formats times", () => {
+    expect([0, 65_400, 3_725_000].map(formatTime)).toEqual(["0:00", "1:05", "1:02:05"]);
+  });
 });
 
 describe("tracks", () => {

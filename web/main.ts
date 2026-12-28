@@ -1,6 +1,6 @@
 import { ClockOffset } from "../src/shared/clock-offset.ts";
-import { positionAt, type Cue, type Player, type PlayersMessage, type Track } from "../src/shared/protocol.ts";
-import { linesAt } from "./cues.ts";
+import { positionAt, type Command, type Cue, type Player, type PlayersMessage, type Track } from "../src/shared/protocol.ts";
+import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cues.ts";
 import { chooseTrack, load, save } from "./settings.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -10,10 +10,14 @@ const ui = {
   connection: $("connection"),
   notice: $("notice"),
   players: $("players"),
-  lines: $("lines"),
-  previous: $("previous"),
-  current: $("current"),
-  next: $("next"),
+  transcript: $("transcript"),
+  follow: $("follow"),
+  problem: $("problem"),
+  transport: $("transport"),
+  back: $("back"),
+  replay: $("replay"),
+  playpause: $("playpause"),
+  forward: $("forward"),
   controls: $("controls"),
   track: $<HTMLSelectElement>("track"),
   earlier: $("earlier"),
@@ -27,9 +31,9 @@ let chosenId: string | null = null;
 let player: Player | null = null;
 let tracks: Track[] = [];
 let cues: Cue[] = [];
-let trackIndex: number | null = null;
 let offsetMs = 0;
 let notice = "";
+let jellyfinOk = true;
 /** Goes up whenever older subtitle requests stop mattering. */
 let request = 0;
 const clock = new ClockOffset(40);
@@ -73,7 +77,7 @@ async function measureClock(): Promise<void> {
   }
 }
 
-function setConnection(state: "connecting" | "live" | "offline", label: string): void {
+function setConnection(state: "connecting" | "live" | "paused" | "offline", label: string): void {
   if (ui.connection.dataset.state === state && ui.connection.textContent === label) return;
   ui.connection.dataset.state = state;
   ui.connection.textContent = label;
@@ -94,22 +98,23 @@ document.addEventListener("visibilitychange", () => {
 function receive(message: PlayersMessage): void {
   clock.add(Date.now() - message.serverTimeMs);
   players = message.players;
-  if (message.jellyfinOk) setConnection("live", "Live");
-  else setConnection("offline", "Jellyfin unreachable");
+  jellyfinOk = message.jellyfinOk;
 
   const stillThere = players.find((candidate) => candidate.id === chosenId);
   const next = stillThere ?? (players.length === 1 ? players[0]! : null);
   const changed = next?.id !== player?.id || next?.itemId !== player?.itemId;
   player = next;
   if (changed) void open();
+  if (!jellyfinOk) setConnection("offline", "Jellyfin unreachable");
+  else if (player?.anchor.paused) setConnection("paused", "Paused");
+  else setConnection("live", "Live");
   render();
 }
 
 async function open(): Promise<void> {
   const mine = ++request;
   tracks = [];
-  cues = [];
-  trackIndex = null;
+  setCues([]);
   ui.track.replaceChildren();
   if (!player) return;
   offsetMs = load(player.id).offsetMs;
@@ -140,8 +145,7 @@ async function open(): Promise<void> {
 async function show(index: number): Promise<void> {
   if (!player) return;
   const mine = ++request;
-  cues = [];
-  trackIndex = index;
+  setCues([]);
   ui.track.value = String(index);
   notice = "Loading subtitles. The first time can take a minute or two.";
   render();
@@ -150,7 +154,7 @@ async function show(index: number): Promise<void> {
       `/api/players/${player.id}/tracks/${index}/cues?item=${player.itemId}`,
     );
     if (mine !== request) return;
-    cues = found;
+    setCues(found);
     notice = cues.length > 0 ? "" : "This track is empty.";
     render();
   } catch {
@@ -267,7 +271,18 @@ function render(): void {
     player ? notice : choosing ? "Which one are you watching?" : "Play something on Jellyfin and it will show up here.",
   );
   ui.controls.hidden = !player;
-  ui.lines.hidden = !player || cues.length === 0;
+  ui.transcript.hidden = !player || cues.length === 0;
+  ui.transport.hidden = !player?.controllable;
+  const paused = player?.anchor.paused ?? false;
+  ui.playpause.dataset.paused = String(paused);
+  ui.playpause.setAttribute("aria-label", paused ? "Play" : "Pause");
+  for (const button of [ui.back, ui.replay, ui.forward]) {
+    (button as HTMLButtonElement).disabled = cues.length === 0;
+  }
+  if (ui.transcript.dataset.controllable !== String(player?.controllable ?? false)) {
+    ui.transcript.dataset.controllable = String(player?.controllable ?? false);
+    for (const row of rows) row.querySelector("button")!.disabled = !player?.controllable;
+  }
   ui.switch.hidden = players.length < 2;
   ui.players.hidden = !choosing;
   if (choosing) {
@@ -294,17 +309,123 @@ function render(): void {
   }
 }
 
+/** The position in the subtitle track, which the offset shifts from the video's. */
+function subtitlePosition(): number {
+  if (!player) return 0;
+  // A positive offset shows lines later, so it looks further back.
+  return positionAt(player.anchor, Date.now() - (clock.valueMs ?? 0)) - offsetMs;
+}
+
 function draw(): void {
   if (player && cues.length > 0) {
-    const serverNow = Date.now() - (clock.valueMs ?? 0);
-    // A positive offset shows lines later, so it looks further back.
-    const lines = linesAt(cues, positionAt(player.anchor, serverNow) - offsetMs);
-    setText(ui.previous, lines.previous);
-    setText(ui.current, lines.current);
-    setText(ui.next, lines.next);
+    const position = subtitlePosition();
+    const active = activeAt(cues, position);
+    if (active.join() !== shown.join()) {
+      for (const index of shown) rows[index]?.classList.remove("active");
+      for (const index of active) rows[index]?.classList.add("active");
+      shown = active;
+    }
+    const target = Math.max(active[0] ?? lastStarted(cues, position), 0);
+    if (following && target !== centred) centre(target);
   }
   requestAnimationFrame(draw);
 }
+
+// --- Transcript -----------------------------------------------------------
+
+let rows: HTMLLIElement[] = [];
+let shown: number[] = [];
+let following = true;
+let centred = -1;
+
+function setCues(next: Cue[]): void {
+  cues = next;
+  shown = [];
+  centred = -1;
+  setFollowing(true);
+  rows = cues.map((cue) => {
+    const row = document.createElement("li");
+    const seek = document.createElement("button");
+    seek.type = "button";
+    seek.className = "seek";
+    seek.disabled = !player?.controllable;
+    const time = document.createElement("time");
+    time.textContent = formatTime(cue.startMs);
+    seek.append(time);
+    seek.setAttribute("aria-label", `Play from ${formatTime(cue.startMs)}`);
+    seek.addEventListener("click", () => playLine(cue));
+    const text = document.createElement("p");
+    text.textContent = cue.text;
+    row.append(seek, text);
+    return row;
+  });
+  ui.transcript.replaceChildren(...rows);
+}
+
+function centre(index: number): void {
+  const row = rows[index];
+  if (!row || ui.transcript.hidden) return;
+  const top = row.offsetTop - (ui.transcript.clientHeight - row.offsetHeight) / 2;
+  // Gliding is for the next line or so. Longer trips would only blur past.
+  const near = centred >= 0 && Math.abs(top - ui.transcript.scrollTop) < ui.transcript.clientHeight;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  ui.transcript.scrollTo({ top, behavior: near && !calm ? "smooth" : "instant" });
+  centred = index;
+}
+
+function setFollowing(on: boolean): void {
+  following = on;
+  ui.follow.hidden = on;
+  if (on) centred = -1;
+}
+
+// Only a person's own scrolling stops the transcript from following.
+for (const event of ["wheel", "touchmove"]) {
+  ui.transcript.addEventListener(event, () => setFollowing(false), { passive: true });
+}
+ui.transcript.addEventListener("keydown", (event) => {
+  if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) setFollowing(false);
+});
+ui.follow.addEventListener("click", () => setFollowing(true));
+window.addEventListener("resize", () => (centred = -1));
+
+// --- Playback control -----------------------------------------------------
+
+let problemTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function control(command: Command): Promise<void> {
+  if (!player) return;
+  try {
+    const response = await fetch(`/api/players/${player.id}/control?item=${player.itemId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    ui.problem.hidden = true;
+  } catch {
+    ui.problem.textContent = `Couldn't reach ${player?.device ?? "the player"}. Try again.`;
+    ui.problem.hidden = false;
+    clearTimeout(problemTimer);
+    problemTimer = setTimeout(() => (ui.problem.hidden = true), 5_000);
+  }
+}
+
+function playLine(cue: Cue | undefined): void {
+  if (!cue || !player) return;
+  setFollowing(true);
+  const { paused } = player.anchor;
+  void control({ action: "seek", positionMs: Math.max(cue.startMs + offsetMs - LEAD_IN_MS, 0) }).then(() => {
+    if (paused) return control({ action: "play" });
+  });
+}
+
+ui.playpause.addEventListener("click", () => {
+  if (player) void control({ action: player.anchor.paused ? "play" : "pause" });
+});
+ui.back.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), -1)));
+ui.replay.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 0)));
+ui.forward.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 1)));
 
 // --- Keeping the screen on ------------------------------------------------
 

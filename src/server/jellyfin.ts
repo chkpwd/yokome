@@ -1,4 +1,4 @@
-import type { Cue, Track } from "../shared/protocol.ts";
+import type { Command, Cue, Track } from "../shared/protocol.ts";
 import { parseVtt } from "./vtt.ts";
 
 export const TICKS_PER_MS = 10_000;
@@ -9,6 +9,7 @@ export interface JellyfinSession {
   Client?: string;
   DeviceName?: string;
   ApplicationVersion?: string;
+  SupportsRemoteControl?: boolean;
   LastActivityDate: string;
   LastPlaybackCheckIn: string;
   PlayState?: { PositionTicks?: number; IsPaused?: boolean; MediaSourceId?: string };
@@ -94,8 +95,26 @@ export class Jellyfin {
     return parseVtt(await (await this.#get(`/${path}`, 10 * 60_000)).text());
   }
 
-  async #get(path: string, timeoutMs: number): Promise<Response> {
+  async control(sessionId: string, command: Command): Promise<void> {
+    const name = { pause: "Pause", play: "Unpause", seek: "Seek" }[command.action];
+    const query =
+      command.action === "seek"
+        ? `?seekPositionTicks=${Math.round(command.positionMs) * TICKS_PER_MS}`
+        : "";
+    await this.#request(
+      `/Sessions/${encodeURIComponent(sessionId)}/Playing/${name}${query}`,
+      5_000,
+      "POST",
+    );
+  }
+
+  #get(path: string, timeoutMs: number): Promise<Response> {
+    return this.#request(path, timeoutMs, "GET");
+  }
+
+  async #request(path: string, timeoutMs: number, method: "GET" | "POST"): Promise<Response> {
     const response = await fetch(this.#baseUrl + path, {
+      method,
       headers: this.#headers,
       signal: AbortSignal.timeout(timeoutMs),
     });

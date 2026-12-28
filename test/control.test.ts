@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/server/app.ts";
+import type { JellyfinSession } from "../src/server/jellyfin.ts";
+import { Watcher } from "../src/server/watcher.ts";
+import { positionAt } from "../src/shared/protocol.ts";
+
+const START = 1_800_000_000_000;
+
+function setup() {
+  const control = vi.fn(async () => {});
+  const watcher = new Watcher({ sessions: async () => [], control });
+  const app = createApp({ tracks: async () => [], cues: async () => [] }, watcher);
+
+  /** The TV reports a position, and Yokome sees it 100 ms later. */
+  const report = (positionMs: number, paused = false, itemId = "episode") => {
+    const at = new Date(Date.now()).toISOString();
+    vi.advanceTimersByTime(100);
+    const session: JellyfinSession = {
+      Id: "tv",
+      SupportsRemoteControl: true,
+      LastActivityDate: at,
+      LastPlaybackCheckIn: at,
+      PlayState: { PositionTicks: positionMs * 10_000, IsPaused: paused },
+      NowPlayingItem: { Id: itemId, MediaType: "Video" },
+    };
+    watcher.apply([session], Date.now());
+  };
+  const send = (body: unknown, { item = "episode", type = "application/json" } = {}) =>
+    app.request(`/api/players/tv/control?item=${item}`, {
+      method: "POST",
+      headers: { "Content-Type": type },
+      body: JSON.stringify(body),
+    });
+  const anchor = () => watcher.message().players[0]!.anchor;
+  const position = () => positionAt(anchor(), Date.now());
+  return { control, report, send, anchor, position };
+}
+
+beforeEach(() => void vi.useFakeTimers({ now: START }));
+afterEach(() => void vi.useRealTimers());
+
+describe("controlling a player", () => {
+  it("shows a pause at once and keeps it when an older report arrives late", async () => {
+    const { control, report, send, anchor } = setup();
+    report(60_000);
+    vi.advanceTimersByTime(1_900);
+    expect((await send({ action: "pause" })).status).toBe(204);
+    expect(control).toHaveBeenCalledWith("tv", { action: "pause" });
+    expect(anchor().paused).toBe(true);
+
+    vi.advanceTimersByTime(300);
+    report(62_100, false);
+    expect(anchor().paused).toBe(true);
+  });
+
+  it("goes back to what the TV says when a command had no effect", async () => {
+    const { report, send, anchor, position } = setup();
+    report(60_000);
+    await send({ action: "seek", positionMs: 300_000 });
+    expect(position()).toBe(300_000);
+    vi.advanceTimersByTime(5_000);
+    report(65_100);
+    expect(position()).toBeLessThan(66_000);
+
+    await send({ action: "pause" });
+    vi.advanceTimersByTime(5_000);
+    report(70_200, false);
+    expect(anchor().paused).toBe(false);
+  });
+
+  it("does not repeat a state, because some TV apps toggle", async () => {
+    const { control, report, send } = setup();
+    report(60_000, true);
+    expect((await send({ action: "pause" })).status).toBe(204);
+    expect(control).not.toHaveBeenCalled();
+    await send({ action: "play" });
+    expect(control).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses bad requests", async () => {
+    const { control, report, send } = setup();
+    report(60_000);
+    expect((await send({ action: "stop" })).status).toBe(400);
+    expect((await send({ action: "seek", positionMs: -5 })).status).toBe(400);
+    expect((await send({ action: "seek" })).status).toBe(400);
+    expect((await send({ action: "pause" }, { item: "other" })).status).toBe(409);
+    expect((await send({ action: "pause" }, { type: "text/plain" })).status).toBe(415);
+    expect(control).not.toHaveBeenCalled();
+  });
+});

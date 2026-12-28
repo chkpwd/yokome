@@ -5,7 +5,7 @@ export interface Anchor {
   positionMs: number;
   atMs: number;
   paused: boolean;
-  /** True until the TV itself has reported a position we could use. */
+  /** True while this is a guess that the TV itself has not confirmed. */
   provisional: boolean;
 }
 
@@ -16,8 +16,12 @@ export interface Player {
   itemId: string;
   title: string;
   detail: string;
+  /** Whether the TV app takes remote commands. */
+  controllable: boolean;
   anchor: Anchor;
 }
+
+export type Command = { action: "pause" } | { action: "play" } | { action: "seek"; positionMs: number };
 
 export interface PlayersMessage {
   serverTimeMs: number;

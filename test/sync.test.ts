@@ -43,7 +43,7 @@ function simulate(options: {
   let nextPoll = joinAtMs;
   let response: { arrives: number; sessions: JellyfinSession[] } | null = null;
 
-  const watcher = new Watcher({ sessions: async () => [] });
+  const watcher = new Watcher({ sessions: async () => [], control: async () => {} });
   const errors: { atMs: number; errorMs: number; paused: boolean }[] = [];
 
   for (let now = 0; now < durationMs; now++) {
