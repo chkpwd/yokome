@@ -2,14 +2,16 @@ import { ClockOffset } from "../src/shared/clock-offset.ts";
 import { positionAt, type Command, type Cue, type Player, type PlayersMessage, type Track } from "../src/shared/protocol.ts";
 import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cues.ts";
 import { hasDictionaries, openDictionaries, refresh as refreshDictionaries } from "./dictionaries.ts";
-import { $, getJson } from "./dom.ts";
-import { closeLookup, lookupHeight, lookupOpen, markedRow, setUpLookup, tapLine } from "./lookup.ts";
+import { $, element, getJson } from "./dom.ts";
+import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
 import { chooseTrack, load, save } from "./settings.ts";
 
 const ui = {
   title: $("title"),
   detail: $("detail"),
   connection: $("connection"),
+  still: $<HTMLImageElement>("still"),
+  line: $("line"),
   notice: $("notice"),
   players: $("players"),
   transcript: $("transcript"),
@@ -107,10 +109,14 @@ function receive(message: PlayersMessage): void {
   const changed = next?.id !== player?.id || next?.itemId !== player?.itemId;
   player = next;
   if (changed) void open();
+  render();
+  showState();
+}
+
+function showState(): void {
   if (!jellyfinOk) setConnection("offline", "Jellyfin unreachable");
   else if (player?.anchor.paused) setConnection("paused", "Paused");
-  else setConnection("live", "Live");
-  render();
+  else setConnection("live", player ? "Live" : "Connected");
 }
 
 async function open(): Promise<void> {
@@ -210,6 +216,7 @@ ui.switch.addEventListener("click", () => {
   player = null;
   void open();
   render();
+  showState();
 });
 
 // --- Timing control -------------------------------------------------------
@@ -258,6 +265,19 @@ function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
+/** The picture of what is playing. Many videos have none. */
+function showStill(image: HTMLImageElement, of: Player | null): void {
+  const source = of ? `/api/players/${of.id}/image?item=${of.itemId}` : "";
+  if (image.dataset.source === source) return;
+  image.dataset.source = source;
+  if (image === ui.still) {
+    image.hidden = true;
+    image.onload = () => (image.hidden = false);
+  }
+  if (source) image.src = source;
+  else image.removeAttribute("src");
+}
+
 function render(): void {
   const choosing = !player && players.length > 1;
   setText(ui.title, player?.title ?? "Yokome");
@@ -266,6 +286,10 @@ function render(): void {
     ui.notice,
     player ? notice : choosing ? "Which one are you watching?" : "Play something on Jellyfin and it will show up here.",
   );
+  document.body.classList.toggle("idle", !player);
+  document.body.classList.toggle("choosing", choosing);
+  showStill(ui.still, player);
+  ui.line.hidden = !player || cues.length === 0;
   ui.controls.hidden = !player;
   ui.transcript.hidden = !player || cues.length === 0;
   ui.transport.hidden = !player?.controllable;
@@ -279,23 +303,24 @@ function render(): void {
     ui.transcript.dataset.controllable = String(player?.controllable ?? false);
     for (const row of rows) row.querySelector("button")!.disabled = !player?.controllable;
   }
-  ui.switch.hidden = players.length < 2;
+  ui.switch.hidden = players.length < 2 || choosing;
   ui.players.hidden = !choosing;
   if (choosing) {
     ui.players.replaceChildren(
       ...players.map((candidate) => {
-        const button = document.createElement("button");
+        const button = element("button");
         button.type = "button";
-        const name = document.createElement("strong");
-        name.textContent = candidate.device;
-        const what = document.createElement("span");
-        what.textContent = [candidate.title, candidate.detail].filter(Boolean).join(" · ");
-        button.append(name, what);
+        const still = element("img");
+        still.alt = "";
+        showStill(still, candidate);
+        const what = [candidate.title, candidate.detail].filter(Boolean).join(" · ");
+        button.append(still, element("div", "", element("strong", "", candidate.device), element("span", "", what)));
         button.addEventListener("click", () => {
           chosenId = candidate.id;
           player = players.find((current) => current.id === candidate.id) ?? null;
           void open();
           render();
+          showState();
         });
         return button;
       }),
@@ -321,11 +346,41 @@ function draw(): void {
       for (const index of active) rows[index]?.classList.add("active");
       shown = active;
     }
-    const target = Math.max(active[0] ?? lastStarted(cues, position), 0);
+    const latest = lastStarted(cues, position);
+    if (active.length > 0) spoken = active;
+    else if (!spoken.includes(latest)) spoken = latest >= 0 ? [latest] : [];
+    if (!lookupOpen()) {
+      showLine(spoken);
+      ui.line.classList.toggle("past", active.length === 0);
+    }
+    const target = Math.max(active[0] ?? latest, 0);
     if (following && target !== centred) centre(target);
   }
   requestAnimationFrame(draw);
 }
+
+// --- The line being said --------------------------------------------------
+
+/** The latest lines to be said, which stay up in the pause after them. */
+let spoken: number[] = [];
+/** The lines at the top of the page: the spoken ones, or the ones being looked up. */
+let lineShown: number[] = [];
+
+function showLine(indexes: number[]): void {
+  if (indexes.join() === lineShown.join() && ui.line.querySelector("mark") === null) return;
+  lineShown = indexes;
+  const text = indexes.map((index) => cues[index]!.text).join("\n");
+  ui.line.textContent = text;
+  // About eleven characters fit across a phone at the largest size.
+  const length = text.split("\n").reduce((sum, part) => sum + Math.ceil(part.length / 11) * 11, 0);
+  ui.line.dataset.size = length <= 33 ? "" : length <= 55 ? "long" : "longest";
+  ui.line.scrollTop = 0;
+}
+
+ui.line.addEventListener("click", (event) => {
+  const at = tappedIndex(ui.line, event);
+  if (at !== null) startLookup(lineShown, at);
+});
 
 // --- Transcript -----------------------------------------------------------
 
@@ -338,9 +393,11 @@ function setCues(next: Cue[]): void {
   closeLookup(false);
   cues = next;
   shown = [];
+  spoken = [];
+  showLine([]);
   centred = -1;
   setFollowing(true);
-  rows = cues.map((cue) => {
+  rows = cues.map((cue, index) => {
     const row = document.createElement("li");
     const seek = document.createElement("button");
     seek.type = "button";
@@ -353,7 +410,10 @@ function setCues(next: Cue[]): void {
     seek.addEventListener("click", () => playLine(cue));
     const text = document.createElement("p");
     text.textContent = cue.text;
-    text.addEventListener("click", (event) => void tapLine(text, event));
+    text.addEventListener("click", (event) => {
+      const at = tappedIndex(text, event);
+      if (at !== null) startLookup([index], at);
+    });
     row.append(seek, text);
     return row;
   });
@@ -363,7 +423,7 @@ function setCues(next: Cue[]): void {
 function centre(index: number): void {
   const row = rows[index];
   if (!row || ui.transcript.hidden) return;
-  const top = row.offsetTop - (ui.transcript.clientHeight - lookupHeight() - row.offsetHeight) / 2;
+  const top = row.offsetTop - (ui.transcript.clientHeight - row.offsetHeight) / 2;
   // Gliding is for the next line or so. Longer trips would only blur past.
   const near = centred >= 0 && Math.abs(top - ui.transcript.scrollTop) < ui.transcript.clientHeight;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -373,7 +433,7 @@ function centre(index: number): void {
 
 function setFollowing(on: boolean): void {
   following = on;
-  ui.follow.hidden = on || lookupOpen();
+  ui.follow.hidden = on;
   if (on) centred = -1;
 }
 
@@ -385,35 +445,33 @@ ui.transcript.addEventListener("keydown", (event) => {
   if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) setFollowing(false);
 });
 ui.follow.addEventListener("click", () => setFollowing(true));
-window.addEventListener("resize", () => {
-  centred = -1;
-  const row = markedRow();
-  if (row) centre(rows.indexOf(row as HTMLLIElement));
-});
+window.addEventListener("resize", () => (centred = -1));
 
 // --- Looking up words -----------------------------------------------------
 
-/** What to go back to when the lookup closes. */
-let before: { following: boolean; playing: boolean } | null = null;
+/** Whether the lookup paused the player, so that closing it should resume. */
+let pausedForLookup = false;
+
+function startLookup(indexes: number[], at: number): void {
+  if (hasDictionaries() && player?.controllable && !player.anchor.paused) {
+    pausedForLookup = true;
+    void control({ action: "pause" });
+  }
+  showLine(indexes);
+  ui.line.classList.remove("past");
+  void lookUp(ui.line.textContent!, at);
+}
 
 setUpLookup({
   ready: hasDictionaries,
   addDictionary: openDictionaries,
-  onOpen: (row, pause) => {
-    before ??= { following, playing: false };
-    if (pause && player?.controllable && !player.anchor.paused) {
-      before.playing = true;
-      void control({ action: "pause" });
-    }
-    setFollowing(false);
-    centre(rows.indexOf(row as HTMLLIElement));
+  mark: (start, end) => {
+    const text = ui.line.textContent!;
+    ui.line.replaceChildren(text.slice(0, start), element("mark", "", text.slice(start, end)), text.slice(end));
   },
   onClose: (resume) => {
-    if (!before) return;
-    const { following: followed, playing } = before;
-    before = null;
-    setFollowing(followed);
-    if (resume && playing && player?.anchor.paused) void control({ action: "play" });
+    if (resume && pausedForLookup && player?.anchor.paused) void control({ action: "play" });
+    pausedForLookup = false;
   },
 });
 

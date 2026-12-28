@@ -95,6 +95,17 @@ export class Jellyfin {
     return parseVtt(await (await this.#get(`/${path}`, 10 * 60_000)).text());
   }
 
+  /** The still of an episode or the poster of a film. */
+  async image(itemId: string): Promise<{ type: string; data: ArrayBuffer } | null> {
+    const response = await fetch(
+      `${this.#baseUrl}/Items/${encodeURIComponent(itemId)}/Images/Primary?maxWidth=640&quality=85`,
+      { headers: this.#headers, signal: AbortSignal.timeout(10_000) },
+    );
+    const type = response.headers.get("Content-Type") ?? "";
+    if (!response.ok || !/^image\/(jpeg|png|webp|avif)$/.test(type)) return null;
+    return { type, data: await response.arrayBuffer() };
+  }
+
   async control(sessionId: string, command: Command): Promise<void> {
     const name = { pause: "Pause", play: "Unpause", seek: "Seek" }[command.action];
     const query =

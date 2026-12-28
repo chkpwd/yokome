@@ -41,6 +41,9 @@ export class Watcher {
     return this.#tracked.get(playerId);
   }
 
+  /** True until the first listener hears something, even that nothing is playing. */
+  #unannounced = false;
+
   subscribe(listener: (message: PlayersMessage) => void): () => void {
     this.#listeners.add(listener);
     if (this.#listeners.size === 1) this.#start();
@@ -86,6 +89,7 @@ export class Watcher {
     this.#lastCheckIn.clear();
     this.#offset.clear();
     this.#ok = true;
+    this.#unannounced = true;
     if (!this.#polling) void this.#poll();
   }
 
@@ -100,7 +104,7 @@ export class Watcher {
     try {
       const sessions = await this.#jellyfin.sessions();
       const changed = this.apply(sessions, Date.now());
-      if (changed || !this.#ok) {
+      if (changed || !this.#ok || this.#unannounced) {
         this.#ok = true;
         this.#publish();
       }
@@ -117,6 +121,7 @@ export class Watcher {
   }
 
   #publish(): void {
+    this.#unannounced = false;
     const message = this.message();
     for (const listener of this.#listeners) listener(message);
   }

@@ -220,7 +220,7 @@ describe("the library", () => {
 describe("dictionary requests", () => {
   const app = () =>
     createApp(
-      { tracks: async () => [], cues: async () => [] },
+      { tracks: async () => [], cues: async () => [], image: async () => null },
       new Watcher({ sessions: async () => [], control: async () => {} }),
       library,
     );
