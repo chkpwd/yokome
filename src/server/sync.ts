@@ -1,0 +1,95 @@
+import { positionAt, type Anchor } from "../shared/protocol.ts";
+
+/** One reading of a Jellyfin session. Remote times are on Jellyfin's clock. */
+export interface Observation {
+  positionMs: number;
+  paused: boolean;
+  /** `LastPlaybackCheckIn`: when the TV last reported its real position. */
+  checkInMs: number;
+  /** `LastActivityDate`: also moves when Jellyfin adds a guessed second. */
+  activityMs: number;
+  receivedAtMs: number;
+}
+
+/** Jellyfin adds its first guessed second 1000 ms after a real report. */
+const GUESS_AFTER_MS = 950;
+/** Errors at least this large are a seek, not jitter. */
+const JUMP_MS = 1000;
+/** Weight of a new report once the estimate has settled. */
+const SETTLED_GAIN = 0.25;
+
+/**
+ * Follows the playback position of one item on one player.
+ *
+ * Between real reports Jellyfin advances the position by a guessed second at a
+ * time, so only readings taken right after a report are used as measurements.
+ */
+export class PlaybackSync {
+  #anchor: Anchor | null = null;
+  #lastCheckInMs: number | null = null;
+  #reportsSinceJump = 0;
+
+  get anchor(): Anchor | null {
+    return this.#anchor;
+  }
+
+  /** Returns true when the anchor changed. */
+  observe(seen: Observation, clockOffsetMs: number): boolean {
+    const isNewReport = seen.checkInMs !== this.#lastCheckInMs;
+    const isFirst = this.#anchor === null;
+    if (!isNewReport && !isFirst) return false;
+    this.#lastCheckInMs = seen.checkInMs;
+
+    if (seen.paused) {
+      // Nothing is guessed while paused, so the position is always real.
+      this.#jump(seen.positionMs, seen.receivedAtMs, true, false);
+      return true;
+    }
+
+    const checkInLocalMs = seen.checkInMs + clockOffsetMs;
+    const ageMs = seen.receivedAtMs - checkInLocalMs;
+    const guessed = ageMs >= GUESS_AFTER_MS || seen.activityMs - seen.checkInMs >= GUESS_AFTER_MS;
+
+    if (guessed) {
+      if (!isFirst) return false;
+      // Joined between reports. The guess was right at the last activity, to
+      // within a second, which is good enough until the next real report.
+      const sinceActivityMs = Math.min(
+        Math.max(seen.receivedAtMs - (seen.activityMs + clockOffsetMs), 0),
+        1000,
+      );
+      this.#jump(seen.positionMs + sinceActivityMs, seen.receivedAtMs, false, true);
+      return true;
+    }
+
+    const measuredMs = seen.positionMs + Math.max(ageMs, 0);
+    const previous = this.#anchor;
+    if (previous === null || previous.paused || previous.provisional) {
+      this.#jump(measuredMs, seen.receivedAtMs, false, false);
+      return true;
+    }
+
+    const expectedMs = positionAt(previous, seen.receivedAtMs);
+    const errorMs = measuredMs - expectedMs;
+    if (Math.abs(errorMs) >= JUMP_MS) {
+      this.#jump(measuredMs, seen.receivedAtMs, false, false);
+      return true;
+    }
+
+    // Average the first few reports, then keep following slowly.
+    this.#reportsSinceJump += 1;
+    const gain = Math.max(1 / this.#reportsSinceJump, SETTLED_GAIN);
+    this.#anchor = {
+      positionMs: expectedMs + errorMs * gain,
+      atMs: seen.receivedAtMs,
+      paused: false,
+      provisional: false,
+    };
+    return true;
+  }
+
+  #jump(positionMs: number, atMs: number, paused: boolean, provisional: boolean): void {
+    this.#reportsSinceJump = 1;
+    this.#anchor = { positionMs, atMs, paused, provisional };
+  }
+}

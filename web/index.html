@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#14161b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="data:," />
+    <title>Yokome</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="now">
+        <h1 id="title">Yokome</h1>
+        <p id="detail"></p>
+      </div>
+      <span id="connection" role="status" data-state="connecting">Connecting</span>
+    </header>
+
+    <main>
+      <p id="notice" role="status"></p>
+      <div id="players" hidden></div>
+      <div id="lines" lang="ja" hidden>
+        <p id="previous"></p>
+        <p id="current"></p>
+        <p id="next"></p>
+      </div>
+    </main>
+
+    <footer id="controls" hidden>
+      <label class="track">
+        <span>Subtitles</span>
+        <select id="track"></select>
+      </label>
+      <div class="offset" role="group" aria-label="Subtitle timing">
+        <button id="earlier" type="button" aria-label="Show lines 0.1 seconds earlier">−</button>
+        <button id="offset" type="button" aria-label="Reset timing" aria-live="polite">0.0 s</button>
+        <button id="later" type="button" aria-label="Show lines 0.1 seconds later">+</button>
+      </div>
+      <button id="switch" type="button" hidden>Change device</button>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

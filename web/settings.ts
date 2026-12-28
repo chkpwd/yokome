@@ -1,0 +1,38 @@
+import type { Track } from "../src/shared/protocol.ts";
+
+/** What this phone remembers about one TV. */
+interface Settings {
+  offsetMs: number;
+  /** The last track chosen by hand, to pick its twin in the next episode. */
+  track?: Pick<Track, "language" | "title" | "codec">;
+}
+
+const key = (playerId: string) => `yokome:${playerId}`;
+
+export function load(playerId: string): Settings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key(playerId)) ?? "{}") as Partial<Settings>;
+    return { ...saved, offsetMs: Number(saved.offsetMs) || 0 };
+  } catch {
+    return { offsetMs: 0 };
+  }
+}
+
+export function save(playerId: string, change: Partial<Settings>): void {
+  try {
+    localStorage.setItem(key(playerId), JSON.stringify({ ...load(playerId), ...change }));
+  } catch {
+    // Private browsing can refuse storage. The setting then lasts until reload.
+  }
+}
+
+export function chooseTrack(tracks: Track[], wanted: Settings["track"]): Track | undefined {
+  const usable = tracks.filter((track) => track.text);
+  const twin =
+    wanted &&
+    usable.find(
+      (track) =>
+        track.language === wanted.language && track.title === wanted.title && track.codec === wanted.codec,
+    );
+  return twin ?? usable.find((track) => track.suggested);
+}
