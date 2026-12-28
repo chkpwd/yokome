@@ -11,13 +11,13 @@ interface Options {
   /** Whether any dictionary has been added. */
   ready: () => boolean;
   addDictionary: () => void;
-  onOpen: (row: HTMLElement, pause: boolean) => void;
+  /** Underlines a part of the line being looked up. */
+  mark: (start: number, end: number) => void;
   onClose: (resume: boolean) => void;
 }
 
 let options: Options;
-/** The highlighted word in the transcript. */
-let marked: { line: HTMLElement; start: number; end: number } | null = null;
+let current: { text: string; start: number; end: number } | null = null;
 let history: Lookup[] = [];
 let request = 0;
 
@@ -33,27 +33,19 @@ export function setUpLookup(given: Options): void {
   });
 }
 
-/** The transcript row that holds the highlighted word. */
-export const markedRow = () => marked?.line.closest("li") ?? null;
-
 export const lookupOpen = () => !panel.hidden;
-
-/** How much of the transcript the panel hides from below. In landscape it sits beside it. */
-export function lookupHeight(): number {
-  return panel.hidden || panel.offsetTop === 0 ? 0 : panel.offsetHeight;
-}
 
 export function closeLookup(resume: boolean): void {
   if (panel.hidden) return;
   request++;
   panel.hidden = true;
-  document.body.classList.remove("looking-up");
-  unmark();
+  current = null;
   options.onClose(resume);
 }
 
 /** The position in the line of the character that was tapped. */
-function tappedIndex(line: HTMLElement, x: number, y: number): number | null {
+export function tappedIndex(line: HTMLElement, { clientX: x, clientY: y }: MouseEvent): number | null {
+  if (!getSelection()?.isCollapsed) return null; // selecting text, not tapping
   const range = document.createRange();
   const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
   let before = 0;
@@ -74,18 +66,15 @@ function tappedIndex(line: HTMLElement, x: number, y: number): number | null {
   return null;
 }
 
-export async function tapLine(line: HTMLElement, event: MouseEvent): Promise<void> {
-  if (!getSelection()?.isCollapsed) return; // selecting text, not tapping
-  const index = tappedIndex(line, event.clientX, event.clientY);
-  if (index === null) return;
+export async function lookUp(text: string, index: number): Promise<void> {
   // A second tap on the same word asks for exactly the part that was tapped.
-  const again = marked?.line === line && index >= marked.start && index < marked.end;
-  const text = line.textContent!;
+  const again = current?.text === text && index >= current.start && index < current.end;
   const mine = ++request;
   history = [];
-  open(line);
+  if (panel.hidden) results.replaceChildren();
+  back.hidden = true;
+  panel.hidden = false;
   if (!options.ready()) {
-    unmark();
     results.replaceChildren(
       element("p", "message", "To look up words, add a Yomitan dictionary first."),
       button("Add a dictionary", options.addDictionary, "main"),
@@ -97,7 +86,9 @@ export async function tapLine(line: HTMLElement, event: MouseEvent): Promise<voi
       `/api/lookup?${new URLSearchParams({ text, index: String(index), exact: again ? "1" : "0" })}`,
     );
     if (mine !== request) return;
-    mark(line, found?.start ?? index, found?.length ?? 1);
+    const start = found?.start ?? index;
+    current = { text, start, end: start + (found?.length ?? 1) };
+    options.mark(current.start, current.end);
     if (found) {
       history = [found];
       show(found);
@@ -119,30 +110,8 @@ async function follow(word: string): Promise<void> {
   }
 }
 
-function open(line: HTMLElement): void {
-  if (panel.hidden) results.replaceChildren();
-  back.hidden = true;
-  panel.hidden = false;
-  document.body.classList.add("looking-up");
-  options.onOpen(line.closest("li")!, options.ready());
-}
-
 function message(text: string): void {
   results.replaceChildren(element("p", "message", text));
-}
-
-function unmark(): void {
-  if (!marked) return;
-  marked.line.textContent = marked.line.textContent;
-  marked = null;
-}
-
-function mark(line: HTMLElement, start: number, length: number): void {
-  unmark();
-  const text = line.textContent!;
-  const end = start + length;
-  line.replaceChildren(text.slice(0, start), element("mark", "", text.slice(start, end)), text.slice(end));
-  marked = { line, start, end };
 }
 
 // --- Entries --------------------------------------------------------------

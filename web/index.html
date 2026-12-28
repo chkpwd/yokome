@@ -3,28 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#14161b" />
+    <meta name="theme-color" content="#14231d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="data:," />
     <title>Yokome</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
-  <body>
+  <body class="idle">
     <header>
       <div class="now">
         <h1 id="title">Yokome</h1>
         <p id="detail"></p>
+        <p class="links">
+          <span id="connection" role="status" data-state="connecting">Connecting</span>
+          <button id="dictionaries-open" type="button">Dictionaries</button>
+          <button id="switch" type="button" hidden aria-label="Change device">Device</button>
+        </p>
       </div>
-      <span id="connection" role="status" data-state="connecting">Connecting</span>
-      <button id="dictionaries-open" type="button" aria-label="Dictionaries">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path class="open" d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2zM12 6.5v13" />
-        </svg>
-      </button>
+      <img id="still" alt="" hidden />
     </header>
 
+    <p id="line" lang="ja" hidden></p>
+
     <main>
+      <p id="yokome" lang="ja" title="Yokome, a sidelong glance">横目</p>
       <p id="notice" role="status"></p>
       <div id="players" hidden></div>
       <ol id="transcript" lang="ja" hidden></ol>
@@ -42,36 +45,36 @@
       <p id="problem" role="alert" hidden></p>
       <div id="transport" class="transport" role="group" aria-label="Playback" hidden>
         <button id="back" type="button" aria-label="Previous line">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M19 6l-9 6 9 6z" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v14H5zM19 5v14L9 12z" /></svg>
         </button>
         <button id="replay" type="button" aria-label="Replay line">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M5 12a7 7 0 1 0 2.5-5.4M8 2.5v4.6h4.6" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="open" d="M5 13a7 7 0 1 0 2.6-5.4" /><path d="M4 3.5v6h6z" />
+          </svg>
         </button>
         <button id="playpause" type="button" aria-label="Pause">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path class="pause" d="M8 5v14M16 5v14" /><path class="play" d="M8 5l11 7-11 7z" />
+            <path class="pause" d="M6 5h4v14H6zM14 5h4v14h-4z" /><path class="play" d="M7 4v16l13-8z" />
           </svg>
         </button>
         <button id="forward" type="button" aria-label="Next line">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M5 6l9 6-9 6z" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h2v14h-2zM5 5v14l10-7z" /></svg>
         </button>
       </div>
-      <label class="track">
-        <span>Subtitles</span>
-        <select id="track"></select>
-      </label>
-      <div class="offset" role="group" aria-label="Subtitle timing">
-        <button id="earlier" type="button" aria-label="Show lines 0.1 seconds earlier">−</button>
-        <button id="offset" type="button" aria-label="Reset timing" aria-live="polite">0.0 s</button>
-        <button id="later" type="button" aria-label="Show lines 0.1 seconds later">+</button>
+      <div class="settings">
+        <select id="track" aria-label="Subtitles"></select>
+        <div class="offset" role="group" aria-label="Subtitle timing">
+          <button id="earlier" type="button" aria-label="Show lines 0.1 seconds earlier">−</button>
+          <button id="offset" type="button" aria-label="Reset timing" aria-live="polite">0.0 s</button>
+          <button id="later" type="button" aria-label="Show lines 0.1 seconds later">+</button>
+        </div>
       </div>
-      <button id="switch" type="button" hidden>Change device</button>
     </footer>
     <dialog id="dictionaries" aria-labelledby="dictionaries-title">
-      <header>
+      <div class="head">
         <h2 id="dictionaries-title">Dictionaries</h2>
         <button id="dictionaries-close" type="button">Done</button>
-      </header>
+      </div>
       <p id="dictionary-problem" class="bad" role="alert"></p>
       <p id="dictionary-empty">
         Yokome reads the same .zip files as Yomitan.

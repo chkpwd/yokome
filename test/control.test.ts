@@ -10,7 +10,7 @@ const START = 1_800_000_000_000;
 function setup() {
   const control = vi.fn(async () => {});
   const watcher = new Watcher({ sessions: async () => [], control });
-  const app = createApp({ tracks: async () => [], cues: async () => [] }, watcher, {} as Library);
+  const app = createApp({ tracks: async () => [], cues: async () => [], image: async () => null }, watcher, {} as Library);
 
   /** The TV reports a position, and Yokome sees it 100 ms later. */
   const report = (positionMs: number, paused = false, itemId = "episode") => {
@@ -88,4 +88,37 @@ describe("controlling a player", () => {
     expect((await send({ action: "pause" }, { type: "text/plain" })).status).toBe(415);
     expect(control).not.toHaveBeenCalled();
   });
+});
+
+it("tells the first phone when nothing is playing", async () => {
+  const watcher = new Watcher({ sessions: async () => [], control: async () => {} });
+  const listener = vi.fn();
+  const unsubscribe = watcher.subscribe(listener);
+  await vi.advanceTimersByTimeAsync(2_000);
+  unsubscribe();
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(listener).toHaveBeenCalledWith(expect.objectContaining({ jellyfinOk: true, players: [] }));
+});
+
+it("serves the picture only for what is playing", async () => {
+  const watcher = new Watcher({ sessions: async () => [], control: async () => {} });
+  const at = new Date(Date.now()).toISOString();
+  watcher.apply(
+    [
+      {
+        Id: "tv",
+        LastActivityDate: at,
+        LastPlaybackCheckIn: at,
+        PlayState: { PositionTicks: 0, IsPaused: false },
+        NowPlayingItem: { Id: "episode", MediaType: "Video" },
+      },
+    ],
+    Date.now(),
+  );
+  const image = vi.fn(async () => ({ type: "image/jpeg", data: new Uint8Array([1, 2]).buffer }));
+  const app = createApp({ tracks: async () => [], cues: async () => [], image }, watcher, {} as Library);
+  const found = await app.request("/api/players/tv/image?item=episode");
+  expect(found.headers.get("Content-Type")).toBe("image/jpeg");
+  expect((await app.request("/api/players/tv/image?item=other")).status).toBe(409);
+  expect(image).toHaveBeenCalledTimes(1);
 });

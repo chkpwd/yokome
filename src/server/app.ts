@@ -50,7 +50,7 @@ function parseCommand(body: unknown): Command | null {
 }
 
 export function createApp(
-  jellyfin: Pick<Jellyfin, "tracks" | "cues">,
+  jellyfin: Pick<Jellyfin, "tracks" | "cues" | "image">,
   watcher: Watcher,
   library: Library,
 ): Hono {
@@ -58,6 +58,10 @@ export function createApp(
 
   app.use("*", async (c, next) => {
     await next();
+    // Vite puts a hash in these names, so they never change.
+    if (c.req.path.startsWith("/assets/") && c.res.ok) {
+      c.header("Cache-Control", "public, max-age=31536000, immutable");
+    }
     // Dictionaries bring their own markup and styles, which must not reach other sites.
     c.header("Content-Security-Policy", CONTENT_POLICY);
   });
@@ -105,6 +109,14 @@ export function createApp(
     return c.json(
       await cues.get(`${itemId}/${mediaSourceId}/${index}`, () => jellyfin.cues(itemId, mediaSourceId, index)),
     );
+  });
+
+  app.get("/api/players/:id/image", async (c) => {
+    const playing = watcher.playing(c.req.param("id"));
+    if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
+    const image = await jellyfin.image(playing.itemId);
+    if (!image) return c.json({ error: "no image" }, 404);
+    return c.body(image.data, 200, { "Content-Type": image.type, "Cache-Control": "private, max-age=86400" });
   });
 
   app.post("/api/players/:id/control", async (c) => {
