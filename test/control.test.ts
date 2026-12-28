@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/server/app.ts";
+import type { Library } from "../src/server/dictionary/library.ts";
 import type { JellyfinSession } from "../src/server/jellyfin.ts";
 import { Watcher } from "../src/server/watcher.ts";
 import { positionAt } from "../src/shared/protocol.ts";
@@ -9,7 +10,7 @@ const START = 1_800_000_000_000;
 function setup() {
   const control = vi.fn(async () => {});
   const watcher = new Watcher({ sessions: async () => [], control });
-  const app = createApp({ tracks: async () => [], cues: async () => [] }, watcher);
+  const app = createApp({ tracks: async () => [], cues: async () => [] }, watcher, {} as Library);
 
   /** The TV reports a position, and Yokome sees it 100 ms later. */
   const report = (positionMs: number, paused = false, itemId = "episode") => {

@@ -1,11 +1,15 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import type { ReadableStream } from "node:stream/web";
 import type { Command, Cue, Track } from "../shared/protocol.ts";
+import type { Library } from "./dictionary/library.ts";
+import { lookup } from "./dictionary/lookup.ts";
 import type { Jellyfin } from "./jellyfin.ts";
 import type { Watcher } from "./watcher.ts";
 
 const HEARTBEAT_MS = 15_000;
 const CACHED = 20;
+const MAX_LINE = 2_000;
 
 /** Shares one request between callers and keeps the most recent results. */
 export class Cache<T> {
@@ -26,6 +30,15 @@ export class Cache<T> {
   }
 }
 
+const CONTENT_POLICY = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 function parseCommand(body: unknown): Command | null {
   if (typeof body !== "object" || body === null) return null;
   const { action, positionMs } = body as Record<string, unknown>;
@@ -36,8 +49,19 @@ function parseCommand(body: unknown): Command | null {
   return null;
 }
 
-export function createApp(jellyfin: Pick<Jellyfin, "tracks" | "cues">, watcher: Watcher): Hono {
+export function createApp(
+  jellyfin: Pick<Jellyfin, "tracks" | "cues">,
+  watcher: Watcher,
+  library: Library,
+): Hono {
   const app = new Hono();
+
+  app.use("*", async (c, next) => {
+    await next();
+    // Dictionaries bring their own markup and styles, which must not reach other sites.
+    c.header("Content-Security-Policy", CONTENT_POLICY);
+  });
+
   const tracks = new Cache<Track[]>();
   const cues = new Cache<Cue[]>();
 
@@ -96,9 +120,43 @@ export function createApp(jellyfin: Pick<Jellyfin, "tracks" | "cues">, watcher: 
     return c.body(null, 204);
   });
 
+  app.get("/api/lookup", (c) => {
+    const text = c.req.query("text") ?? "";
+    const index = Number(c.req.query("index") ?? 0);
+    if (!text || text.length > MAX_LINE || !Number.isInteger(index) || index < 0 || index >= text.length) {
+      return c.json({ error: "nothing to look up" }, 400);
+    }
+    return c.json(lookup(library.dictionaries, text, index, c.req.query("exact") === "1"));
+  });
+
+  app.get("/api/dictionaries", (c) => c.json(library.list(), 200, { "Cache-Control": "no-store" }));
+
+  app.get("/api/dictionaries/styles", (c) =>
+    c.json(Object.fromEntries(library.dictionaries.map(({ id, info }) => [id, info.styles]))),
+  );
+
+  app.post("/api/dictionaries", async (c) => {
+    // As for playback control, a type that other sites can't send unasked.
+    if (c.req.header("Content-Type") !== "application/zip") return c.json({ error: "send a zip file" }, 415);
+    const { body } = c.req.raw;
+    if (!body) return c.json({ error: "the file is empty" }, 400);
+    return c.json(await library.add(c.req.query("name") ?? "Dictionary", body as ReadableStream), 202);
+  });
+
+  app.put("/api/dictionaries/order", async (c) => {
+    const ids: unknown = await c.req.json().catch(() => null);
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return c.json({ error: "send ids" }, 400);
+    library.reorder(ids);
+    return c.body(null, 204);
+  });
+
+  app.delete("/api/dictionaries/:id", (c) =>
+    library.remove(c.req.param("id")) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
+  );
+
   app.onError((error, c) => {
     console.error(`${c.req.path}:`, error.message);
-    return c.json({ error: "Jellyfin request failed" }, 502);
+    return c.json({ error: "request failed" }, 502);
   });
   return app;
 }

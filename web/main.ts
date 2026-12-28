@@ -1,9 +1,11 @@
 import { ClockOffset } from "../src/shared/clock-offset.ts";
 import { positionAt, type Command, type Cue, type Player, type PlayersMessage, type Track } from "../src/shared/protocol.ts";
 import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cues.ts";
+import { hasDictionaries, openDictionaries, refresh as refreshDictionaries } from "./dictionaries.ts";
+import { $, getJson } from "./dom.ts";
+import { closeLookup, lookupHeight, lookupOpen, markedRow, setUpLookup, tapLine } from "./lookup.ts";
 import { chooseTrack, load, save } from "./settings.ts";
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ui = {
   title: $("title"),
   detail: $("detail"),
@@ -171,12 +173,6 @@ function retry(message: string, action: () => Promise<void>): void {
   }, 5_000);
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json() as Promise<T>;
-}
-
 function languageName(code: string | null): string {
   if (!code || code === "und") return "Unknown language";
   try {
@@ -339,6 +335,7 @@ let following = true;
 let centred = -1;
 
 function setCues(next: Cue[]): void {
+  closeLookup(false);
   cues = next;
   shown = [];
   centred = -1;
@@ -356,6 +353,7 @@ function setCues(next: Cue[]): void {
     seek.addEventListener("click", () => playLine(cue));
     const text = document.createElement("p");
     text.textContent = cue.text;
+    text.addEventListener("click", (event) => void tapLine(text, event));
     row.append(seek, text);
     return row;
   });
@@ -365,7 +363,7 @@ function setCues(next: Cue[]): void {
 function centre(index: number): void {
   const row = rows[index];
   if (!row || ui.transcript.hidden) return;
-  const top = row.offsetTop - (ui.transcript.clientHeight - row.offsetHeight) / 2;
+  const top = row.offsetTop - (ui.transcript.clientHeight - lookupHeight() - row.offsetHeight) / 2;
   // Gliding is for the next line or so. Longer trips would only blur past.
   const near = centred >= 0 && Math.abs(top - ui.transcript.scrollTop) < ui.transcript.clientHeight;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -375,7 +373,7 @@ function centre(index: number): void {
 
 function setFollowing(on: boolean): void {
   following = on;
-  ui.follow.hidden = on;
+  ui.follow.hidden = on || lookupOpen();
   if (on) centred = -1;
 }
 
@@ -387,7 +385,37 @@ ui.transcript.addEventListener("keydown", (event) => {
   if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) setFollowing(false);
 });
 ui.follow.addEventListener("click", () => setFollowing(true));
-window.addEventListener("resize", () => (centred = -1));
+window.addEventListener("resize", () => {
+  centred = -1;
+  const row = markedRow();
+  if (row) centre(rows.indexOf(row as HTMLLIElement));
+});
+
+// --- Looking up words -----------------------------------------------------
+
+/** What to go back to when the lookup closes. */
+let before: { following: boolean; playing: boolean } | null = null;
+
+setUpLookup({
+  ready: hasDictionaries,
+  addDictionary: openDictionaries,
+  onOpen: (row, pause) => {
+    before ??= { following, playing: false };
+    if (pause && player?.controllable && !player.anchor.paused) {
+      before.playing = true;
+      void control({ action: "pause" });
+    }
+    setFollowing(false);
+    centre(rows.indexOf(row as HTMLLIElement));
+  },
+  onClose: (resume) => {
+    if (!before) return;
+    const { following: followed, playing } = before;
+    before = null;
+    setFollowing(followed);
+    if (resume && playing && player?.anchor.paused) void control({ action: "play" });
+  },
+});
 
 // --- Playback control -----------------------------------------------------
 
@@ -413,6 +441,7 @@ async function control(command: Command): Promise<void> {
 
 function playLine(cue: Cue | undefined): void {
   if (!cue || !player) return;
+  closeLookup(false);
   setFollowing(true);
   const { paused } = player.anchor;
   void control({ action: "seek", positionMs: Math.max(cue.startMs + offsetMs - LEAD_IN_MS, 0) }).then(() => {
@@ -421,7 +450,10 @@ function playLine(cue: Cue | undefined): void {
 }
 
 ui.playpause.addEventListener("click", () => {
-  if (player) void control({ action: player.anchor.paused ? "play" : "pause" });
+  if (!player) return;
+  const { paused } = player.anchor;
+  if (paused) closeLookup(false);
+  void control({ action: paused ? "play" : "pause" });
 });
 ui.back.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), -1)));
 ui.replay.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 0)));
@@ -443,5 +475,6 @@ document.addEventListener("click", () => void keepAwake());
 
 render();
 connect();
+void refreshDictionaries();
 void keepAwake();
 requestAnimationFrame(draw);
