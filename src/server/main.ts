@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app.ts";
+import { Library } from "./dictionary/library.ts";
 import { Jellyfin } from "./jellyfin.ts";
 import { Watcher } from "./watcher.ts";
 
@@ -19,7 +20,8 @@ const watcher = new Watcher(jellyfin, {
     process.env.LOG_REPORTS === "true" ? (report) => console.log(JSON.stringify(report)) : undefined,
 });
 
-const app = createApp(jellyfin, watcher);
+const library = new Library(process.env.DATA_DIR ?? "./data");
+const app = createApp(jellyfin, watcher, library);
 app.use("*", serveStatic({ root: process.env.WEB_ROOT ?? "./dist/web" }));
 
 const port = Number(process.env.PORT ?? 8080);

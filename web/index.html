@@ -17,6 +17,11 @@
         <p id="detail"></p>
       </div>
       <span id="connection" role="status" data-state="connecting">Connecting</span>
+      <button id="dictionaries-open" type="button" aria-label="Dictionaries">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="open" d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2zM12 6.5v13" />
+        </svg>
+      </button>
     </header>
 
     <main>
@@ -24,6 +29,13 @@
       <div id="players" hidden></div>
       <ol id="transcript" lang="ja" hidden></ol>
       <button id="follow" type="button" hidden>Back to current line</button>
+      <section id="lookup" aria-label="Definition" hidden>
+        <div class="bar">
+          <button id="lookup-back" type="button" hidden>Back</button>
+          <button id="lookup-close" type="button">Close</button>
+        </div>
+        <div id="results" aria-live="polite"></div>
+      </section>
     </main>
 
     <footer id="controls" hidden>
@@ -55,6 +67,22 @@
       </div>
       <button id="switch" type="button" hidden>Change device</button>
     </footer>
+    <dialog id="dictionaries" aria-labelledby="dictionaries-title">
+      <header>
+        <h2 id="dictionaries-title">Dictionaries</h2>
+        <button id="dictionaries-close" type="button">Done</button>
+      </header>
+      <p id="dictionary-problem" class="bad" role="alert"></p>
+      <p id="dictionary-empty">
+        Yokome reads the same .zip files as Yomitan.
+        <a href="https://jitendex.org" target="_blank" rel="noopener noreferrer">Jitendex</a> is a good free one to start with.
+      </p>
+      <ul id="dictionary-list"></ul>
+      <label class="main">
+        Add dictionaries
+        <input id="dictionary-files" type="file" accept=".zip,application/zip" multiple />
+      </label>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

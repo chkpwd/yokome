@@ -2,7 +2,7 @@
 
 Second-screen Japanese sentence mining for Jellyfin. Watch on the TV and read along on your phone.
 
-**Status:** phase 2, a player companion. The phone shows a transcript that scrolls in time with the TV, and can pause, replay a line and seek. Dictionary lookups and Anki cards come later.
+**Status:** phase 3, a dictionary. The phone shows a transcript that scrolls in time with the TV, can pause, replay a line and seek, and looks up a word when you tap it. Anki cards come later.
 
 ## Run it
 
@@ -10,7 +10,7 @@ Yokome needs a Jellyfin server and an API key for it (Dashboard → API Keys).
 
 ```sh
 docker build -t yokome .
-docker run -p 8080:8080 -e JELLYFIN_URL=http://jellyfin:8096 -e JELLYFIN_API_KEY=... yokome
+docker run -p 8080:8080 -v yokome:/data -e JELLYFIN_URL=http://jellyfin:8096 -e JELLYFIN_API_KEY=... yokome
 ```
 
 Open it on your phone, then play something on the TV.
@@ -20,9 +20,10 @@ Open it on your phone, then play something on the TV.
 | `JELLYFIN_URL` | Address of Jellyfin, as seen from the Yokome server. Required. |
 | `JELLYFIN_API_KEY` | Jellyfin API key. It has full admin rights and never leaves the server. Required. |
 | `PORT` | Port to listen on. Default `8080`. |
+| `DATA_DIR` | Where imported dictionaries are kept. Default `/data` in the container and `./data` elsewhere. User 1000 needs write access, or whichever user you run it as. |
 | `LOG_REPORTS` | `true` logs each position report from the TV, to see how a TV app behaves. |
 
-There is no login, and anyone who can open Yokome can control playback. Keep Yokome on your home network or behind something that authenticates. Serve it over HTTPS, because Safari only keeps the screen awake on a secure page. If you use a reverse proxy, turn off response buffering for `/api/events`.
+There is no login, and anyone who can open Yokome can control playback and change its dictionaries. Keep Yokome on your home network or behind something that authenticates. Serve it over HTTPS, because Safari only keeps the screen awake on a secure page. If you use a reverse proxy, turn off response buffering for `/api/events`.
 
 ## Subtitles
 
@@ -35,6 +36,14 @@ If lines appear early or late, use − and + to shift them. The phone remembers 
 The buttons go to the previous line, replay the current line, pause or play, and go to the next line. Tap a time in the transcript to jump there. Scrolling by hand stops the transcript from following; tap "Back to current line" to resume.
 
 The buttons only appear when the TV app accepts remote control from Jellyfin.
+
+## Dictionaries
+
+Yokome comes without dictionaries. Tap the book at the top right and add the same `.zip` files that Yomitan uses. [Jitendex](https://jitendex.org) is a good free one to start with. It takes about 15 seconds to import and 600 MB of disk space. Definitions, pitch accents and frequencies work. Kanji dictionaries and images do not.
+
+Tap a word in the transcript to look it up. This pauses the TV, and closing the definition resumes it. Conjugated forms find the dictionary form, and a tap in the middle of a word finds the whole word. If it picked too much, tap the character you want inside the highlighted word.
+
+Adding a newer release of a dictionary replaces the old one when only the date in the title differs.
 
 ## How sync works
 
@@ -49,5 +58,7 @@ npm run check && npm test
 ```
 
 ## License
+
+The conjugation rules in [src/server/yomitan](src/server/yomitan) come from [Yomitan](https://github.com/yomidevs/yomitan).
 
 GPL-3.0-only. See [LICENSE](LICENSE).
