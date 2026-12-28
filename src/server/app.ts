@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import type { Cue, Track } from "../shared/protocol.ts";
+import type { Command, Cue, Track } from "../shared/protocol.ts";
 import type { Jellyfin } from "./jellyfin.ts";
 import type { Watcher } from "./watcher.ts";
 
@@ -24,6 +24,16 @@ export class Cache<T> {
   delete(key: string): void {
     this.#entries.delete(key);
   }
+}
+
+function parseCommand(body: unknown): Command | null {
+  if (typeof body !== "object" || body === null) return null;
+  const { action, positionMs } = body as Record<string, unknown>;
+  if (action === "pause" || action === "play") return { action };
+  if (action === "seek" && typeof positionMs === "number" && Number.isFinite(positionMs) && positionMs >= 0) {
+    return { action, positionMs };
+  }
+  return null;
 }
 
 export function createApp(jellyfin: Pick<Jellyfin, "tracks" | "cues">, watcher: Watcher): Hono {
@@ -71,6 +81,19 @@ export function createApp(jellyfin: Pick<Jellyfin, "tracks" | "cues">, watcher: 
     return c.json(
       await cues.get(`${itemId}/${mediaSourceId}/${index}`, () => jellyfin.cues(itemId, mediaSourceId, index)),
     );
+  });
+
+  app.post("/api/players/:id/control", async (c) => {
+    // Browsers ask before sending JSON to another site, and Yokome never
+    // agrees, so other pages can't control the TV through a visitor.
+    if (!c.req.header("Content-Type")?.startsWith("application/json")) return c.json({ error: "send JSON" }, 415);
+    const id = c.req.param("id");
+    const playing = watcher.playing(id);
+    if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
+    const command = parseCommand(await c.req.json().catch(() => null));
+    if (!command) return c.json({ error: "unknown command" }, 400);
+    await watcher.control(id, command);
+    return c.body(null, 204);
   });
 
   app.onError((error, c) => {

@@ -22,14 +22,28 @@
     <main>
       <p id="notice" role="status"></p>
       <div id="players" hidden></div>
-      <div id="lines" lang="ja" hidden>
-        <p id="previous"></p>
-        <p id="current"></p>
-        <p id="next"></p>
-      </div>
+      <ol id="transcript" lang="ja" hidden></ol>
+      <button id="follow" type="button" hidden>Back to current line</button>
     </main>
 
     <footer id="controls" hidden>
+      <p id="problem" role="alert" hidden></p>
+      <div id="transport" class="transport" role="group" aria-label="Playback" hidden>
+        <button id="back" type="button" aria-label="Previous line">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M19 6l-9 6 9 6z" /></svg>
+        </button>
+        <button id="replay" type="button" aria-label="Replay line">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M5 12a7 7 0 1 0 2.5-5.4M8 2.5v4.6h4.6" /></svg>
+        </button>
+        <button id="playpause" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="pause" d="M8 5v14M16 5v14" /><path class="play" d="M8 5l11 7-11 7z" />
+          </svg>
+        </button>
+        <button id="forward" type="button" aria-label="Next line">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M5 6l9 6-9 6z" /></svg>
+        </button>
+      </div>
       <label class="track">
         <span>Subtitles</span>
         <select id="track"></select>

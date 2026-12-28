@@ -13,9 +13,9 @@
 [hidden] { display: none !important; }
 
 body {
-  min-height: 100dvh;
+  height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--bg);
   color: var(--text);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
@@ -45,34 +45,73 @@ h1, #detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   background: var(--dim);
 }
 #connection[data-state="live"]::before { background: var(--accent); }
+#connection[data-state="paused"]::before { background: var(--text); border-radius: 1px; }
 #connection[data-state="offline"] { color: var(--bad); }
 #connection[data-state="offline"]::before { background: var(--bad); }
 
-main {
-  display: grid;
-  align-content: center;
-  padding: 1rem 1.25rem;
-  min-width: 0;
-}
+main { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 
-#notice { color: var(--dim); text-align: center; line-height: 1.5; text-wrap: balance; }
+#notice {
+  align-self: center;
+  padding: 1rem 1.25rem;
+  color: var(--dim);
+  text-align: center;
+  line-height: 1.5;
+  text-wrap: balance;
+}
 #notice:empty { display: none; }
 
-#lines {
-  display: grid;
-  gap: 1.75rem;
+#transcript {
+  /* Offsets of the lines are measured from here. */
+  position: relative;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.25rem 0 0.5rem;
   font-family: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+}
+/* Lets the first and last lines reach the middle. */
+#transcript::before, #transcript::after { content: ""; display: block; height: 40dvh; }
+#transcript li {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  align-items: start;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+#transcript time {
+  display: block;
+  font: 0.8125rem/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#transcript .seek { background: none; color: var(--dim); padding: 0 0.5rem; text-align: right; }
+#transcript .seek:disabled { color: inherit; opacity: 0.5; }
+#transcript p {
+  color: var(--dim);
+  font-size: 1.375rem;
+  line-height: 1.5;
+  padding: 0.35rem 0 0.35rem 0.5rem;
   white-space: pre-line;
-  text-align: center;
-  line-height: 1.55;
   overflow-wrap: anywhere;
 }
-#previous, #next { color: var(--dim); font-size: 1rem; min-height: 3.1em; }
-#previous { align-content: end; }
-/* Two lines of space are always kept, so the page doesn't jump between lines. */
-#current { font-size: 1.75rem; font-weight: 600; min-height: 3.1em; align-content: center; }
+#transcript li.active { color: var(--accent); }
+#transcript li.active .seek { color: var(--accent); }
+#transcript li.active p { color: var(--text); }
 
-#players { display: grid; gap: 0.75rem; }
+#follow {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  translate: -50%;
+  padding: 0 1.25rem;
+  border-radius: 1.375rem;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+#players { align-self: center; display: grid; gap: 0.75rem; padding: 1rem 1.25rem; }
 #players button { text-align: left; padding: 0.875rem 1rem; }
 #players strong, #players span { display: block; }
 #players span { color: var(--dim); font-size: 0.875rem; }
@@ -95,6 +134,22 @@ footer {
   gap: 0.75rem;
   padding: 1rem 1.25rem;
 }
+.transport { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.transport button { min-height: 3.25rem; display: grid; place-items: center; }
+.transport button:active { background: var(--dim); }
+svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+svg .open { fill: none; }
+#playpause .play, #playpause[data-paused="true"] .pause { display: none; }
+#playpause[data-paused="true"] .play { display: inline; }
+#problem { grid-column: 1 / -1; color: var(--bad); font-size: 0.875rem; }
 .track span { display: block; color: var(--dim); font-size: 0.8125rem; margin-bottom: 0.25rem; }
 /* iOS zooms in on selects with text smaller than 16px. */
 select { width: 100%; padding: 0 0.75rem; font-size: 1rem; text-overflow: ellipsis; }
@@ -106,6 +161,9 @@ select { width: 100%; padding: 0 0.75rem; font-size: 1rem; text-overflow: ellips
 #switch { grid-column: 1 / -1; background: none; color: var(--dim); font-size: 0.875rem; }
 
 @media (orientation: landscape) and (max-height: 30rem) {
-  #lines { gap: 0.5rem; }
-  #previous, #next { min-height: 1.55em; }
+  header { padding-block: 0.5rem; }
+  footer { grid-template-columns: 15rem minmax(0, 1fr) auto; padding-block: 0.5rem; }
+  .transport { grid-column: auto; }
+  .transport button { min-height: 2.75rem; }
+  .track span { display: none; }
 }

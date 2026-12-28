@@ -15,6 +15,8 @@ export interface Observation {
 const GUESS_AFTER_MS = 950;
 /** Errors at least this large are a seek, not jitter. */
 const JUMP_MS = 1000;
+/** A report this soon after a command may still describe the time before it. */
+const COMMAND_GRACE_MS = 1500;
 /** Weight of a new report once the estimate has settled. */
 const SETTLED_GAIN = 0.25;
 
@@ -28,9 +30,25 @@ export class PlaybackSync {
   #anchor: Anchor | null = null;
   #lastCheckInMs: number | null = null;
   #reportsSinceJump = 0;
+  #graceUntilMs = 0;
 
   get anchor(): Anchor | null {
     return this.#anchor;
+  }
+
+  /**
+   * Assumes that a command just sent to the TV worked, because its own report
+   * can be seconds away. If it did not work, that report puts things right.
+   */
+  expect(change: { positionMs?: number; paused?: boolean }, nowMs: number): void {
+    if (!this.#anchor) return;
+    this.#jump(
+      change.positionMs ?? positionAt(this.#anchor, nowMs),
+      nowMs,
+      change.paused ?? this.#anchor.paused,
+      true,
+    );
+    this.#graceUntilMs = nowMs + COMMAND_GRACE_MS;
   }
 
   /** Returns true when the anchor changed. */
@@ -39,6 +57,8 @@ export class PlaybackSync {
     const isFirst = this.#anchor === null;
     if (!isNewReport && !isFirst) return false;
     this.#lastCheckInMs = seen.checkInMs;
+
+    if (seen.receivedAtMs < this.#graceUntilMs && this.#contradicts(seen)) return false;
 
     if (seen.paused) {
       // Nothing is guessed while paused, so the position is always real.
@@ -86,6 +106,13 @@ export class PlaybackSync {
       provisional: false,
     };
     return true;
+  }
+
+  #contradicts(seen: Observation): boolean {
+    const anchor = this.#anchor;
+    if (!anchor) return false;
+    const errorMs = seen.positionMs - positionAt(anchor, seen.receivedAtMs);
+    return seen.paused !== anchor.paused || Math.abs(errorMs) >= JUMP_MS;
   }
 
   #jump(positionMs: number, atMs: number, paused: boolean, provisional: boolean): void {

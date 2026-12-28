@@ -1,5 +1,5 @@
 import { ClockOffset } from "../shared/clock-offset.ts";
-import type { Player, PlayersMessage } from "../shared/protocol.ts";
+import type { Command, Player, PlayersMessage } from "../shared/protocol.ts";
 import { TICKS_PER_MS, type Jellyfin, type JellyfinSession } from "./jellyfin.ts";
 import { PlaybackSync } from "./sync.ts";
 
@@ -20,7 +20,7 @@ export interface WatcherOptions {
 
 /** Follows what is playing on Jellyfin, but only while somebody is listening. */
 export class Watcher {
-  readonly #jellyfin: Pick<Jellyfin, "sessions">;
+  readonly #jellyfin: Pick<Jellyfin, "sessions" | "control">;
   readonly #onReport: WatcherOptions["onReport"];
   readonly #listeners = new Set<(message: PlayersMessage) => void>();
   #tracked = new Map<string, Tracked>();
@@ -31,7 +31,7 @@ export class Watcher {
   #polling = false;
   #ok = true;
 
-  constructor(jellyfin: Pick<Jellyfin, "sessions">, options: WatcherOptions = {}) {
+  constructor(jellyfin: Pick<Jellyfin, "sessions" | "control">, options: WatcherOptions = {}) {
     this.#jellyfin = jellyfin;
     this.#onReport = options.onReport;
   }
@@ -49,6 +49,26 @@ export class Watcher {
       this.#listeners.delete(listener);
       if (this.#listeners.size === 0) this.#stop();
     };
+  }
+
+  /** Sends a command to a player, and shows its effect without waiting for a report. */
+  async control(playerId: string, command: Command): Promise<void> {
+    const tracked = this.#tracked.get(playerId);
+    if (!tracked) return;
+    const { itemId, sync } = tracked;
+    const paused = command.action === "pause";
+    if (command.action !== "seek") {
+      // The official Android TV app toggles on both Pause and Unpause, so
+      // repeating a state would undo it.
+      if (sync.anchor?.paused === paused) return;
+    }
+    await this.#jellyfin.control(playerId, command);
+
+    const now = this.#tracked.get(playerId);
+    if (now?.itemId !== itemId) return; // it moved on in the meantime
+    now.sync.expect(command.action === "seek" ? { positionMs: command.positionMs } : { paused }, Date.now());
+    now.player = { ...now.player, anchor: now.sync.anchor! };
+    this.#publish();
   }
 
   message(): PlayersMessage {
@@ -144,7 +164,8 @@ export class Watcher {
       }
       this.#lastCheckIn.set(session.Id, seen.checkInMs);
 
-      if (same && !moved) {
+      const controllable = session.SupportsRemoteControl ?? false;
+      if (same && !moved && old.player.controllable === controllable) {
         next.set(session.Id, old);
         continue;
       }
@@ -160,6 +181,7 @@ export class Watcher {
           itemId: item.Id,
           title: item.SeriesName ?? item.Name ?? "Untitled",
           detail: describe(item),
+          controllable,
           anchor: sync.anchor!,
         },
       });
