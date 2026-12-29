@@ -12,8 +12,11 @@
   --yellow: #f5d76b;
   --pink: #f4a9a4;
   --edge: 1.25rem;
-  --mincho: "Zen Old Mincho", "Hiragino Mincho ProN", serif;
-  --gothic: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  /* Japanese and Chinese share character codes but not shapes, so only Japanese
+     fonts are named, and the locale steers the choice when none of them has one. */
+  --mincho: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  --gothic: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  -webkit-locale: "ja";
   font-family: var(--gothic);
 }
 
