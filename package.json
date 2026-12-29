@@ -22,6 +22,9 @@
   },
   "devDependencies": {
     "@fontsource/biz-udpgothic": "^6.0.0",
+    "@fontsource/klee-one": "^6.0.0",
+    "@fontsource/shippori-mincho": "^6.0.0",
+    "@fontsource/zen-maru-gothic": "^6.0.0",
     "@fontsource/zen-old-mincho": "^6.0.0",
     "@types/node": "^26.6.12",
     "@types/yauzl": "^3.4.0",

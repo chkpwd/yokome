@@ -59,6 +59,6 @@ npm run check && npm test
 
 ## License
 
-The conjugation rules in [src/server/yomitan](src/server/yomitan) come from [Yomitan](https://github.com/yomidevs/yomitan). The fonts, [Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho) and [BIZ UDPGothic](https://github.com/googlefonts/morisawa-biz-ud-gothic), use the SIL Open Font License.
+The conjugation rules in [src/server/yomitan](src/server/yomitan) come from [Yomitan](https://github.com/yomidevs/yomitan). The fonts, [Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho), [BIZ UDPGothic](https://github.com/googlefonts/morisawa-biz-ud-gothic), [Klee One](https://github.com/fontworks-fonts/Klee), [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho) and [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic), use the SIL Open Font License.
 
 GPL-3.0-only. See [LICENSE](LICENSE).

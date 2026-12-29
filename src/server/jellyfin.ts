@@ -98,7 +98,7 @@ export class Jellyfin {
   /** The still of an episode or the poster of a film. */
   async image(itemId: string): Promise<{ type: string; data: ArrayBuffer } | null> {
     const response = await fetch(
-      `${this.#baseUrl}/Items/${encodeURIComponent(itemId)}/Images/Primary?maxWidth=640&quality=85`,
+      `${this.#baseUrl}/Items/${encodeURIComponent(itemId)}/Images/Primary?maxWidth=1280&quality=85`,
       { headers: this.#headers, signal: AbortSignal.timeout(10_000) },
     );
     const type = response.headers.get("Content-Type") ?? "";

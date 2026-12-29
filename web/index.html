@@ -18,6 +18,7 @@
         <p class="links">
           <span id="connection" role="status" data-state="connecting">Connecting</span>
           <button id="dictionaries-open" type="button">Dictionaries</button>
+          <button id="fonts-open" type="button">Fonts</button>
           <button id="switch" type="button" hidden aria-label="Change device">Device</button>
         </p>
       </div>
@@ -25,6 +26,11 @@
     </header>
 
     <p id="line" lang="ja" hidden></p>
+
+    <aside id="words" aria-label="Words you looked up">
+      <p>Click a word to see what it means. The words you look up are listed here.</p>
+      <ul lang="ja"></ul>
+    </aside>
 
     <main>
       <p id="yokome" lang="ja" title="Yokome, a sidelong glance">横目</p>
@@ -43,6 +49,7 @@
 
     <footer id="controls" hidden>
       <p id="problem" role="alert" hidden></p>
+      <p id="twice" role="status" hidden></p>
       <div id="transport" class="transport" role="group" aria-label="Playback" hidden>
         <button id="back" type="button" aria-label="Previous line">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v14H5zM19 5v14L9 12z" /></svg>
@@ -85,6 +92,13 @@
         Add dictionaries
         <input id="dictionary-files" type="file" accept=".zip,application/zip" multiple />
       </label>
+    </dialog>
+    <dialog id="fonts" aria-labelledby="fonts-title">
+      <div class="head">
+        <h2 id="fonts-title">Fonts</h2>
+        <button id="fonts-close" type="button">Done</button>
+      </div>
+      <fieldset id="font-list" aria-labelledby="fonts-title"></fieldset>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

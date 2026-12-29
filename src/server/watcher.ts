@@ -170,7 +170,8 @@ export class Watcher {
       this.#lastCheckIn.set(session.Id, seen.checkInMs);
 
       const controllable = session.SupportsRemoteControl ?? false;
-      if (same && !moved && old.player.controllable === controllable) {
+      const openTwice = sync.openTwice(receivedAtMs);
+      if (same && !moved && old.player.controllable === controllable && old.player.openTwice === openTwice) {
         next.set(session.Id, old);
         continue;
       }
@@ -187,6 +188,7 @@ export class Watcher {
           title: item.SeriesName ?? item.Name ?? "Untitled",
           detail: describe(item),
           controllable,
+          openTwice,
           anchor: sync.anchor!,
         },
       });
