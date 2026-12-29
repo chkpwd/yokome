@@ -18,6 +18,18 @@ export interface WatcherOptions {
   onReport?: (report: Record<string, string | number | boolean>) => void;
 }
 
+/** This many reports in a row about another video mean that it is the only one left. */
+const TAKE_OVER_REPORTS = 3;
+/** Every open video reports each ten seconds or so. */
+const OTHER_GONE_MS = 30_000;
+
+/** Another video whose reports are mixed with those of the video followed. */
+interface Other {
+  itemId: string;
+  ignoredInARow: number;
+  lastIgnoredMs: number;
+}
+
 /** Follows what is playing on Jellyfin, but only while somebody is listening. */
 export class Watcher {
   readonly #jellyfin: Pick<Jellyfin, "sessions" | "control">;
@@ -27,6 +39,8 @@ export class Watcher {
   #offset = new ClockOffset();
   #lastActivity = new Map<string, number>();
   #lastCheckIn = new Map<string, number>();
+  /** By session: the video that was left for the one followed now. */
+  #others = new Map<string, Other>();
   #timer: NodeJS.Timeout | null = null;
   #polling = false;
   #ok = true;
@@ -87,6 +101,7 @@ export class Watcher {
     this.#tracked.clear();
     this.#lastActivity.clear();
     this.#lastCheckIn.clear();
+    this.#others.clear();
     this.#offset.clear();
     this.#ok = true;
     this.#unannounced = true;
@@ -141,12 +156,13 @@ export class Watcher {
 
     for (const session of sessions) {
       const item = session.NowPlayingItem;
-      if (!item || (item.MediaType && item.MediaType !== "Video")) continue;
+      if (!item || (item.MediaType && item.MediaType !== "Video")) {
+        this.#others.delete(session.Id);
+        continue;
+      }
 
       const mediaSourceId = session.PlayState?.MediaSourceId || item.Id;
       const old = this.#tracked.get(session.Id);
-      const same = old?.itemId === item.Id && old.mediaSourceId === mediaSourceId;
-      const sync = same ? old.sync : new PlaybackSync();
 
       const seen = {
         positionMs: (session.PlayState?.PositionTicks ?? 0) / TICKS_PER_MS,
@@ -155,6 +171,15 @@ export class Watcher {
         activityMs: Date.parse(session.LastActivityDate),
         receivedAtMs,
       };
+      const isNewReport = this.#lastCheckIn.get(session.Id) !== seen.checkInMs;
+      if (old && this.#isOther(session.Id, old, item.Id, seen.paused, isNewReport, receivedAtMs)) {
+        this.#lastCheckIn.set(session.Id, seen.checkInMs);
+        changed ||= !old.player.openTwice;
+        next.set(session.Id, { ...old, player: { ...old.player, openTwice: true } });
+        continue;
+      }
+      const same = old?.itemId === item.Id && old.mediaSourceId === mediaSourceId;
+      const sync = same ? old.sync : new PlaybackSync();
       // Before any clock sample, assume the latest activity has only just happened.
       const offsetMs = this.#offset.valueMs ?? receivedAtMs - seen.activityMs;
       const moved = sync.observe(seen, offsetMs);
@@ -170,7 +195,8 @@ export class Watcher {
       this.#lastCheckIn.set(session.Id, seen.checkInMs);
 
       const controllable = session.SupportsRemoteControl ?? false;
-      const openTwice = sync.openTwice(receivedAtMs);
+      const ignoredMs = this.#others.get(session.Id)?.lastIgnoredMs ?? -Infinity;
+      const openTwice = sync.openTwice(receivedAtMs) || receivedAtMs - ignoredMs < OTHER_GONE_MS;
       if (same && !moved && old.player.controllable === controllable && old.player.openTwice === openTwice) {
         next.set(session.Id, old);
         continue;
@@ -194,9 +220,47 @@ export class Watcher {
       });
     }
 
+    for (const id of this.#others.keys()) if (!next.has(id)) this.#others.delete(id);
     changed ||= next.size !== this.#tracked.size;
     this.#tracked = next;
     return changed;
+  }
+
+  /**
+   * Whether a report is about another video, open in a second tab of the same
+   * browser. Such tabs share one session, which shows whichever reported last,
+   * so a session that returns to a video it just left has both open.
+   */
+  #isOther(
+    sessionId: string,
+    followed: Tracked,
+    itemId: string,
+    paused: boolean,
+    isNewReport: boolean,
+    nowMs: number,
+  ): boolean {
+    const other = this.#others.get(sessionId);
+    if (itemId === followed.itemId) {
+      if (other) other.ignoredInARow = 0;
+      return false;
+    }
+    const playsInstead = !paused && followed.sync.anchor!.paused;
+    if (other?.itemId === itemId && !playsInstead) {
+      if (isNewReport) {
+        other.ignoredInARow++;
+        other.lastIgnoredMs = nowMs;
+      }
+      if (other.ignoredInARow < TAKE_OVER_REPORTS) return true;
+      // Nothing more from the video followed: its tab was closed.
+      this.#others.delete(sessionId);
+      return false;
+    }
+    this.#others.set(sessionId, {
+      itemId: followed.itemId,
+      ignoredInARow: 0,
+      lastIgnoredMs: other?.lastIgnoredMs ?? -Infinity,
+    });
+    return false;
   }
 }
 
