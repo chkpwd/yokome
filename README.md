@@ -2,7 +2,7 @@
 
 Second-screen Japanese sentence mining for Jellyfin. Watch on the TV and read along on your phone.
 
-**Status:** phase 3, a dictionary. The phone shows a transcript that scrolls in time with the TV, can pause, replay a line and seek, and looks up a word when you tap it. Anki cards come later.
+**Status:** phase 4, Anki cards. The phone shows a transcript that scrolls in time with the TV, can pause, replay a line and seek, looks up a word when you tap it, and turns it into an Anki card.
 
 ## Run it
 
@@ -21,9 +21,16 @@ Open it on your phone, then play something on the TV.
 | `JELLYFIN_API_KEY` | Jellyfin API key. It has full admin rights and never leaves the server. Required. |
 | `PORT` | Port to listen on. Default `8080`. |
 | `DATA_DIR` | Where imported dictionaries are kept. Default `/data` in the container and `./data` elsewhere. User 1000 needs write access, or whichever user you run it as. |
+| `ANKI_URL` | Address of [AnkiConnect](https://ankiweb.net/shared/info/2055492159), such as `http://anki:8765`. Without it, there are no card buttons. |
+| `ANKI_API_KEY` | The `apiKey` in AnkiConnect's settings, if you set one. |
+| `ANKI_DECK` | Where new cards go. Default `Japanese::Mining`. It is made if it doesn't exist. |
+| `ANKI_NOTE_TYPE` | The note type for new cards. Default `Yokome`. |
+| `ANKI_COPY_FROM` | The note type to copy if that one doesn't exist yet. Default `Kaishi 1.5k`. |
+| `ANKI_FIELDS` | Other field names, as JSON such as `{"word":"Expression","audio":"SentenceAudio"}`. The names on the left are `word`, `reading`, `meaning`, `wordFurigana`, `sentence`, `sentenceFurigana`, `audio`, `picture`, `source`, `pitch` and `frequency`. |
+| `ANKI_SYNC` | `true` syncs Anki with AnkiWeb one minute after the last new card. |
 | `LOG_REPORTS` | `true` logs each position report from the TV, to see how a TV app behaves. |
 
-There is no login, and anyone who can open Yokome can control playback and change its dictionaries. Keep Yokome on your home network or behind something that authenticates. Serve it over HTTPS, because Safari only keeps the screen awake on a secure page. If you use a reverse proxy, turn off response buffering for `/api/events`.
+There is no login, and anyone who can open Yokome can control playback, change its dictionaries and add Anki cards. Keep Yokome on your home network or behind something that authenticates. Serve it over HTTPS, because Safari only keeps the screen awake on a secure page. If you use a reverse proxy, turn off response buffering for `/api/events`.
 
 ## Subtitles
 
@@ -44,6 +51,14 @@ Yokome comes without dictionaries. Tap Dictionaries at the top and add the same 
 Tap a word in the current line or the transcript to look it up. This pauses the TV, and closing the definition resumes it. Conjugated forms find the dictionary form, and a tap in the middle of a word finds the whole word. If it picked too much, tap the character you want inside the underlined word.
 
 Adding a newer release of a dictionary replaces the old one when only the date in the title differs.
+
+## Anki cards
+
+Tap "Add to Anki" in a definition. The card gets the word, its reading and meaning, the line with the word marked, the Japanese sound of that line, and a picture from the middle of it. The button says "In Anki" once Yokome has made a card for the word, and mentions it if the note type it copied already has one.
+
+The first card makes the deck and the note type. The note type is a copy, so changing how it looks doesn't affect the one it came from. [Kaishi 1.5k](https://github.com/donkuri/Kaishi) works without more settings. For another one, set `ANKI_COPY_FROM` and `ANKI_FIELDS`.
+
+Clips are cut from the original file through Jellyfin with ffmpeg. A 4K file can need several hundred MB of memory for a moment.
 
 ## How sync works
 

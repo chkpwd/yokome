@@ -472,7 +472,12 @@ function startLookup(indexes: number[], at: number): void {
   pauseForLookup();
   showLine(indexes);
   ui.line.classList.remove("past");
-  void lookUp(ui.line.textContent!, at);
+  const track = Number(ui.track.value);
+  const scene =
+    player && tracks.some((candidate) => candidate.index === track)
+      ? { playerId: player.id, itemId: player.itemId, track, cues: indexes, offsetMs }
+      : null;
+  void lookUp(ui.line.textContent!, at, scene);
 }
 
 setUpLookup({

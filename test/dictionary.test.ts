@@ -10,6 +10,8 @@ import { lookup } from "../src/server/dictionary/lookup.ts";
 import { Watcher } from "../src/server/watcher.ts";
 import { dropsAfterEnd, highMorae, morae } from "../web/pitch.ts";
 
+const noMedia = async () => ({ source: { url: "", headers: {} }, audioTrack: 0 });
+
 /** A zip file without compression. */
 function zip(files: Record<string, unknown>): Uint8Array<ArrayBuffer> {
   const parts: Buffer[] = [];
@@ -220,7 +222,7 @@ describe("the library", () => {
 describe("dictionary requests", () => {
   const app = () =>
     createApp(
-      { tracks: async () => [], cues: async () => [], image: async () => null },
+      { tracks: async () => [], cues: async () => [], media: noMedia, image: async () => null },
       new Watcher({ sessions: async () => [], control: async () => {} }),
       library,
     );

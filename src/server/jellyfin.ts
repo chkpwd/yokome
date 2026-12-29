@@ -1,4 +1,5 @@
 import type { Command, Cue, Track } from "../shared/protocol.ts";
+import type { Source } from "./cards/clip.ts";
 import { parseVtt } from "./vtt.ts";
 
 export const TICKS_PER_MS = 10_000;
@@ -31,6 +32,7 @@ interface MediaStream {
   Language?: string;
   Title?: string;
   IsExternal?: boolean;
+  IsDefault?: boolean;
   IsForced?: boolean;
   IsTextSubtitleStream?: boolean;
 }
@@ -64,6 +66,13 @@ export function toTracks(streams: MediaStream[]): Track[] {
   }));
 }
 
+/** Counts only the audio inside the file, as ffmpeg does. */
+export function japaneseAudio(streams: MediaStream[]): number {
+  const audio = streams.filter((stream) => stream.Type === "Audio" && !stream.IsExternal);
+  const japanese = audio.findIndex((stream) => JAPANESE.has(stream.Language?.toLowerCase() ?? ""));
+  return Math.max(japanese >= 0 ? japanese : audio.findIndex((stream) => stream.IsDefault), 0);
+}
+
 export class Jellyfin {
   readonly #baseUrl: string;
   readonly #headers: Record<string, string>;
@@ -80,11 +89,24 @@ export class Jellyfin {
   }
 
   async tracks(itemId: string, mediaSourceId: string): Promise<Track[]> {
+    return toTracks(await this.#streams(itemId, mediaSourceId));
+  }
+
+  /** The original file, for cutting clips, and which of its audio tracks is Japanese. */
+  async media(itemId: string, mediaSourceId: string): Promise<{ source: Source; audioTrack: number }> {
+    const query = new URLSearchParams({ static: "true", mediaSourceId });
+    return {
+      source: { url: `${this.#baseUrl}/Videos/${encodeURIComponent(itemId)}/stream?${query}`, headers: this.#headers },
+      audioTrack: japaneseAudio(await this.#streams(itemId, mediaSourceId)),
+    };
+  }
+
+  async #streams(itemId: string, mediaSourceId: string): Promise<MediaStream[]> {
     const query = new URLSearchParams({ ids: itemId, fields: "MediaSources" });
     const body = (await (await this.#get(`/Items?${query}`, 15_000)).json()) as ItemsResponse;
     const sources = body.Items[0]?.MediaSources ?? [];
     const source = sources.find((candidate) => candidate.Id === mediaSourceId) ?? sources[0];
-    return toTracks(source?.MediaStreams ?? []);
+    return source?.MediaStreams ?? [];
   }
 
   /** The first request for an embedded track reads the whole file, so allow minutes. */
