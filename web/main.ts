@@ -299,7 +299,7 @@ function render(): void {
   setText(
     ui.twice,
     player?.openTwice
-      ? `This video is open twice in ${player.device}. Close the other one, or pausing and jumping may not reach the one you're watching.`
+      ? `Two videos are open in ${player.device}. Close the other one, or pausing and jumping may not reach the one you're watching.`
       : "",
   );
   const paused = player?.anchor.paused ?? false;

@@ -35,7 +35,13 @@ function setup() {
   const anchor = () => watcher.message().players[0]!.anchor;
   const position = () => positionAt(anchor(), Date.now());
   const openTwice = () => watcher.message().players[0]!.openTwice;
-  return { control, report, send, anchor, position, openTwice };
+  const item = () => watcher.message().players[0]?.itemId;
+  const stop = () =>
+    void watcher.apply(
+      [{ Id: "tv", LastActivityDate: new Date().toISOString(), LastPlaybackCheckIn: new Date().toISOString() }],
+      Date.now(),
+    );
+  return { control, report, send, anchor, position, openTwice, item, stop };
 }
 
 beforeEach(() => void vi.useFakeTimers({ now: START }));
@@ -193,6 +199,87 @@ describe("the same video open in two tabs", () => {
     vi.advanceTimersByTime(4_900);
     report(65_000, true);
     expect(anchor()).toMatchObject({ paused: true, positionMs: 65_000 });
+    expect(openTwice()).toBe(false);
+  });
+});
+
+describe("two different videos open in one browser", () => {
+  const wait = () => vi.advanceTimersByTime(4_900);
+
+  it("stays with the one that plays", () => {
+    const { report, item, anchor, openTwice } = setup();
+    report(520_000, true, "leftover");
+    wait();
+    for (let i = 0; i < 5; i++) {
+      report(60_000 + i * 10_000, false, "episode");
+      expect(item()).toBe("episode");
+      expect(anchor().paused).toBe(false);
+      wait();
+      report(520_000, true, "leftover");
+      expect(item()).toBe("episode");
+      expect(openTwice()).toBe(true);
+      wait();
+    }
+  });
+
+  it("does not flip when both are paused", () => {
+    const { report, item } = setup();
+    report(520_000, true, "leftover");
+    wait();
+    report(86_147, true, "episode");
+    wait();
+    for (let i = 0; i < 5; i++) {
+      report(520_000, true, "leftover");
+      expect(item()).toBe("episode");
+      wait();
+      report(86_147, true, "episode");
+      expect(item()).toBe("episode");
+      wait();
+    }
+  });
+
+  it("switches when the other one starts to play", () => {
+    const { report, item } = setup();
+    for (let i = 0; i < 3; i++) {
+      report(520_000, true, "leftover");
+      wait();
+      report(86_147, true, "episode");
+      wait();
+    }
+    report(520_100, false, "leftover");
+    expect(item()).toBe("leftover");
+    wait();
+    report(86_147, true, "episode");
+    expect(item()).toBe("leftover");
+  });
+
+  it("switches once the one it followed is closed, and drops the warning", () => {
+    const { report, item, openTwice } = setup();
+    for (let i = 0; i < 2; i++) {
+      report(520_000, true, "leftover");
+      wait();
+      report(86_147, false, "episode");
+      wait();
+    }
+    for (let i = 0; i < 3; i++) {
+      wait();
+      report(520_000, true, "leftover");
+      wait();
+    }
+    expect(item()).toBe("leftover");
+    expect(openTwice()).toBe(false);
+  });
+
+  it("moves to the next episode and back at once", () => {
+    const { report, item, stop, openTwice } = setup();
+    report(1_400_000, false, "one");
+    wait();
+    report(0, false, "two");
+    expect(item()).toBe("two");
+    wait();
+    stop();
+    report(1_300_000, false, "one");
+    expect(item()).toBe("one");
     expect(openTwice()).toBe(false);
   });
 });
