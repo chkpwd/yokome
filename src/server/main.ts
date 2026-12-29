@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app.ts";
@@ -5,6 +6,8 @@ import { Anki } from "./cards/anki.ts";
 import { Cards } from "./cards/cards.ts";
 import { Library } from "./dictionary/library.ts";
 import { Jellyfin } from "./jellyfin.ts";
+import { parseHours, Preparer } from "./prepare.ts";
+import { Subtitles } from "./subtitles.ts";
 import { Watcher } from "./watcher.ts";
 
 function required(name: string): string {
@@ -22,8 +25,15 @@ const watcher = new Watcher(jellyfin, {
     process.env.LOG_REPORTS === "true" ? (report) => console.log(JSON.stringify(report)) : undefined,
 });
 
-const library = new Library(process.env.DATA_DIR ?? "./data");
 const { env } = process;
+const dataDir = env.DATA_DIR ?? "./data";
+const library = new Library(dataDir);
+const subtitles = new Subtitles(jellyfin);
+new Preparer(jellyfin, subtitles, {
+  hours: env.PREPARE_LIBRARY ? parseHours(env.PREPARE_LIBRARY) : null,
+  file: join(dataDir, "prepared.json"),
+}).start();
+
 const cards = env.ANKI_URL
   ? new Cards(new Anki(env.ANKI_URL, env.ANKI_API_KEY), {
       deck: env.ANKI_DECK ?? "Japanese::Mining",
@@ -33,7 +43,7 @@ const cards = env.ANKI_URL
       syncAfterMs: env.ANKI_SYNC === "true" ? 60_000 : null,
     })
   : null;
-const app = createApp(jellyfin, watcher, library, cards);
+const app = createApp(jellyfin, watcher, library, cards, subtitles);
 app.use("*", serveStatic({ root: process.env.WEB_ROOT ?? "./dist/web" }));
 
 const port = Number(process.env.PORT ?? 8080);

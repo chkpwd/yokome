@@ -2,35 +2,16 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { ReadableStream } from "node:stream/web";
 import type { CardRequest } from "../shared/cards.ts";
-import type { Command, Cue, Track } from "../shared/protocol.ts";
+import type { Command } from "../shared/protocol.ts";
 import { DuplicateError, type Cards } from "./cards/cards.ts";
 import type { Library } from "./dictionary/library.ts";
 import { lookup } from "./dictionary/lookup.ts";
 import type { Jellyfin } from "./jellyfin.ts";
+import { Subtitles } from "./subtitles.ts";
 import type { Watcher } from "./watcher.ts";
 
 const HEARTBEAT_MS = 15_000;
-const CACHED = 20;
 const MAX_LINE = 2_000;
-
-/** Shares one request between callers and keeps the most recent results. */
-export class Cache<T> {
-  readonly #entries = new Map<string, Promise<T>>();
-
-  get(key: string, load: () => Promise<T>): Promise<T> {
-    const found = this.#entries.get(key);
-    if (found) return found;
-    const loading = load();
-    this.#entries.set(key, loading);
-    loading.catch(() => this.#entries.delete(key)); // let the next caller retry
-    if (this.#entries.size > CACHED) this.#entries.delete(this.#entries.keys().next().value!);
-    return loading;
-  }
-
-  delete(key: string): void {
-    this.#entries.delete(key);
-  }
-}
 
 const CONTENT_POLICY = [
   "default-src 'self'",
@@ -67,6 +48,7 @@ export function createApp(
   watcher: Watcher,
   library: Library,
   cards: Cards | null = null,
+  subtitles = new Subtitles(jellyfin),
 ): Hono {
   const app = new Hono();
 
@@ -79,9 +61,6 @@ export function createApp(
     // Dictionaries bring their own markup and styles, which must not reach other sites.
     c.header("Content-Security-Policy", CONTENT_POLICY);
   });
-
-  const tracks = new Cache<Track[]>();
-  const cues = new Cache<Cue[]>();
 
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/api/time", (c) => c.json({ serverTimeMs: Date.now() }, 200, { "Cache-Control": "no-store" }));
@@ -110,9 +89,8 @@ export function createApp(
   app.get("/api/players/:id/tracks", async (c) => {
     const playing = watcher.playing(c.req.param("id"));
     if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
-    const key = `${playing.itemId}/${playing.mediaSourceId}`;
-    if (c.req.query("refresh")) tracks.delete(key);
-    return c.json(await tracks.get(key, () => jellyfin.tracks(playing.itemId, playing.mediaSourceId)));
+    const refresh = Boolean(c.req.query("refresh"));
+    return c.json(await subtitles.tracks(playing.itemId, playing.mediaSourceId, refresh));
   });
 
   app.get("/api/players/:id/tracks/:index{[0-9]+}/cues", async (c) => {
@@ -120,9 +98,7 @@ export function createApp(
     if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
     const index = Number(c.req.param("index"));
     const { itemId, mediaSourceId } = playing;
-    return c.json(
-      await cues.get(`${itemId}/${mediaSourceId}/${index}`, () => jellyfin.cues(itemId, mediaSourceId, index)),
-    );
+    return c.json(await subtitles.cues(itemId, mediaSourceId, index));
   });
 
   app.get("/api/players/:id/image", async (c) => {
@@ -164,9 +140,7 @@ export function createApp(
     const request = parseCard(await c.req.json().catch(() => null));
     if (!request) return c.json({ error: "unknown card" }, 400);
     const { itemId, mediaSourceId, player } = playing;
-    const all = await cues.get(`${itemId}/${mediaSourceId}/${request.track}`, () =>
-      jellyfin.cues(itemId, mediaSourceId, request.track),
-    );
+    const all = await subtitles.cues(itemId, mediaSourceId, request.track);
     const lines = request.cues.map((index) => all[index]).filter((cue) => cue !== undefined);
     const entry = lookup(library.dictionaries, request.word, 0, true)?.entries.find(
       ({ expression, reading }) => expression === request.word && reading === request.reading,
