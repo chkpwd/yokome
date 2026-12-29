@@ -28,13 +28,17 @@ Open it on your phone, then play something on the TV.
 | `ANKI_COPY_FROM` | The note type to copy if that one doesn't exist yet. Default `Kaishi 1.5k`. |
 | `ANKI_FIELDS` | Other field names, as JSON such as `{"word":"Expression","audio":"SentenceAudio"}`. The names on the left are `word`, `reading`, `meaning`, `wordFurigana`, `sentence`, `sentenceFurigana`, `audio`, `picture`, `source`, `pitch` and `frequency`. |
 | `ANKI_SYNC` | `true` syncs Anki with AnkiWeb one minute after the last new card. |
+| `PREPARE_LIBRARY` | Hours such as `1-7` in which to prepare the subtitles of the whole library. Off by default. See [Subtitles](#subtitles). |
+| `TZ` | Time zone for those hours, such as `Europe/Berlin`. Default UTC. |
 | `LOG_REPORTS` | `true` logs each position report from the TV, to see how a TV app behaves. |
 
 There is no login, and anyone who can open Yokome can control playback, change its dictionaries and add Anki cards. Keep Yokome on your home network or behind something that authenticates. Serve it over HTTPS, because Safari only keeps the screen awake on a secure page. If you use a reverse proxy, turn off response buffering for `/api/events`.
 
 ## Subtitles
 
-Text tracks work, embedded or as separate files. Image tracks such as PGS do not. The first time an embedded track is opened, Jellyfin has to extract it, which can take a minute or two.
+Text tracks work, embedded or as separate files. Image tracks such as PGS do not. The first time an embedded track is opened, Jellyfin has to read the whole video file to extract it, which can take a minute or two. It keeps the result.
+
+To shorten that wait, Yokome asks for the Japanese track as soon as a video starts, even when nobody has Yokome open, and for the next episode two minutes later. With `PREPARE_LIBRARY`, it also goes through the library at night, one file at a time with a rest after each, and only while nothing is playing. That reads every file with an embedded Japanese track once, so expect a lot of traffic between Jellyfin and your storage.
 
 If lines appear early or late, use − and + to shift them. The phone remembers the setting for each TV.
 

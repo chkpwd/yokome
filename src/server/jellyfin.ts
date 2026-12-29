@@ -17,6 +17,7 @@ export interface JellyfinSession {
   NowPlayingItem?: {
     Id: string;
     Name?: string;
+    SeriesId?: string;
     SeriesName?: string;
     ParentIndexNumber?: number;
     IndexNumber?: number;
@@ -38,7 +39,17 @@ interface MediaStream {
 }
 
 interface ItemsResponse {
-  Items: { MediaSources?: { Id: string; MediaStreams?: MediaStream[] }[] }[];
+  Items: { Id: string; MediaSources?: { Id: string; Size?: number; MediaStreams?: MediaStream[] }[] }[];
+  TotalRecordCount: number;
+}
+
+/** A video whose Japanese subtitles are inside its file. */
+export interface LibraryVideo {
+  /** Changes when the file is replaced. */
+  key: string;
+  itemId: string;
+  mediaSourceId: string;
+  track: number;
 }
 
 const JAPANESE = new Set(["jpn", "ja", "jp"]);
@@ -115,6 +126,36 @@ export class Jellyfin {
       .map(encodeURIComponent)
       .join("/");
     return parseVtt(await (await this.#get(`/${path}`, 10 * 60_000)).text());
+  }
+
+  async nextEpisode(seriesId: string, itemId: string): Promise<{ itemId: string; mediaSourceId: string } | null> {
+    const query = new URLSearchParams({ startItemId: itemId, limit: "2", isMissing: "false", fields: "MediaSources" });
+    const response = await this.#get(`/Shows/${encodeURIComponent(seriesId)}/Episodes?${query}`, 15_000);
+    const next = ((await response.json()) as ItemsResponse).Items.find(({ Id }) => Id !== itemId);
+    return next ? { itemId: next.Id, mediaSourceId: next.MediaSources?.[0]?.Id ?? next.Id } : null;
+  }
+
+  /** One page of all episodes and films, with those that hold Japanese subtitles. */
+  async library(start: number, limit: number): Promise<{ total: number; videos: LibraryVideo[] }> {
+    const query = new URLSearchParams({
+      recursive: "true",
+      includeItemTypes: "Episode,Movie",
+      isMissing: "false",
+      fields: "MediaSources",
+      sortBy: "DateCreated",
+      sortOrder: "Descending",
+      startIndex: String(start),
+      limit: String(limit),
+    });
+    const body = (await (await this.#get(`/Items?${query}`, 60_000)).json()) as ItemsResponse;
+    const videos = body.Items.flatMap(({ Id: itemId, MediaSources: sources = [] }) =>
+      sources.flatMap((source) => {
+        const track = toTracks(source.MediaStreams ?? []).find(({ suggested }) => suggested);
+        if (!track || track.external) return [];
+        return [{ key: `${source.Id}/${source.Size ?? 0}`, itemId, mediaSourceId: source.Id, track: track.index }];
+      }),
+    );
+    return { total: body.TotalRecordCount, videos };
   }
 
   /** The still of an episode or the poster of a film. */
