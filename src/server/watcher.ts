@@ -51,7 +51,7 @@ export class Watcher {
   }
 
   /** The item a player is showing, or undefined when it has stopped. */
-  playing(playerId: string): { itemId: string; mediaSourceId: string } | undefined {
+  playing(playerId: string): { itemId: string; mediaSourceId: string; player: Player } | undefined {
     return this.#tracked.get(playerId);
   }
 

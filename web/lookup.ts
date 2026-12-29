@@ -1,4 +1,5 @@
 import type { Entry, Lookup, Pitch } from "../src/shared/dictionary.ts";
+import { addCardButtons, type Scene } from "./cards.ts";
 import { $, button, element, getJson } from "./dom.ts";
 import { glossary } from "./glossary.ts";
 import { dropsAfterEnd, highMorae, morae } from "./pitch.ts";
@@ -19,9 +20,17 @@ interface Options {
   onClose: (resume: boolean) => void;
 }
 
+/** A looked up word, and where it came from. */
+interface Shown {
+  found: Lookup;
+  scene: Scene | null;
+  /** False for a word reached through a link in a definition. */
+  inLine: boolean;
+}
+
 let options: Options;
 let current: { text: string; start: number; end: number } | null = null;
-let history: Lookup[] = [];
+let history: Shown[] = [];
 let request = 0;
 
 export function setUpLookup(given: Options): void {
@@ -69,7 +78,7 @@ export function tappedIndex(line: HTMLElement, { clientX: x, clientY: y }: Mouse
   return null;
 }
 
-export async function lookUp(text: string, index: number): Promise<void> {
+export async function lookUp(text: string, index: number, scene: Scene | null): Promise<void> {
   // A second tap on the same word asks for exactly the part that was tapped.
   const again = current?.text === text && index >= current.start && index < current.end;
   const mine = ++request;
@@ -93,9 +102,10 @@ export async function lookUp(text: string, index: number): Promise<void> {
     current = { text, start, end: start + (found?.length ?? 1) };
     options.mark(current.start, current.end);
     if (found) {
-      history = [found];
-      remember(found);
-      show(found);
+      const shown = { found, scene, inLine: true };
+      history = [shown];
+      remember(shown);
+      show(shown);
     } else message("No dictionary has this word.");
   } catch {
     if (mine === request) message("Couldn't look this up. Try again.");
@@ -103,17 +113,18 @@ export async function lookUp(text: string, index: number): Promise<void> {
 }
 
 /** Keeps the words of this visit, newest first, for the wide layout. */
-function remember({ entries: [entry] }: Lookup): void {
+function remember(shown: Shown): void {
+  const [entry] = shown.found.entries;
   if (!entry) return;
   const list = words.querySelector("ul")!;
   const known = [...list.children].find((item) => (item as HTMLElement).dataset.word === entry.expression);
   known?.remove();
   const again = button(entry.expression, () => {
     options.onReopen();
-    history = [];
+    request++;
+    history = [shown];
     panel.hidden = false;
-    results.replaceChildren();
-    void follow(entry.expression);
+    show(shown);
   });
   if (entry.reading !== entry.expression) again.append(element("small", "", entry.reading));
   const item = element("li", "", again);
@@ -128,8 +139,9 @@ async function follow(word: string): Promise<void> {
   try {
     const found = await getJson<Lookup | null>(`/api/lookup?${new URLSearchParams({ text: word, exact: "1" })}`);
     if (mine !== request || !found) return;
-    history.push(found);
-    show(found);
+    const shown = { found, scene: history.at(-1)?.scene ?? null, inLine: false };
+    history.push(shown);
+    show(shown);
   } catch {
     // The link stays on screen, so it can be tapped again.
   }
@@ -141,10 +153,16 @@ function message(text: string): void {
 
 // --- Entries --------------------------------------------------------------
 
-function show(found: Lookup): void {
+function show({ found, scene, inLine }: Shown): void {
   back.hidden = history.length < 2;
-  results.replaceChildren(...found.entries.map(drawEntry));
+  const drawn = found.entries.map((entry) => {
+    const place = element("p", "card");
+    const node = drawEntry(entry, place);
+    return { entry, place, node, start: inLine ? found.start : 0, length: inLine ? entry.length : 0 };
+  });
+  results.replaceChildren(...drawn.map(({ node }) => node));
   panel.scrollTop = 0;
+  if (scene) void addCardButtons(drawn, scene);
 }
 
 function drawPitch(reading: string, { position, dictionary }: Pitch): HTMLElement {
@@ -160,7 +178,7 @@ function drawPitch(reading: string, { position, dictionary }: Pitch): HTMLElemen
   return node;
 }
 
-function drawEntry(entry: Entry): HTMLElement {
+function drawEntry(entry: Entry, card: HTMLElement): HTMLElement {
   const head = element("h2", "", entry.expression);
   head.lang = "ja";
   const node = element("article", "", head);
@@ -189,6 +207,7 @@ function drawEntry(entry: Entry): HTMLElement {
       ),
     );
   }
+  node.append(card);
   for (const definition of entry.definitions) {
     const body = element("div", "definition");
     body.dataset.dictionary = definition.dictionaryId;

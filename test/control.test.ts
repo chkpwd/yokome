@@ -5,12 +5,14 @@ import type { JellyfinSession } from "../src/server/jellyfin.ts";
 import { Watcher } from "../src/server/watcher.ts";
 import { positionAt } from "../src/shared/protocol.ts";
 
+const noMedia = async () => ({ source: { url: "", headers: {} }, audioTrack: 0 });
+
 const START = 1_800_000_000_000;
 
 function setup() {
   const control = vi.fn(async () => {});
   const watcher = new Watcher({ sessions: async () => [], control });
-  const app = createApp({ tracks: async () => [], cues: async () => [], image: async () => null }, watcher, {} as Library);
+  const app = createApp({ tracks: async () => [], cues: async () => [], media: noMedia, image: async () => null }, watcher, {} as Library);
 
   /** The TV reports a position, and Yokome sees it 100 ms later. */
   const report = (positionMs: number, paused = false, itemId = "episode") => {
@@ -123,7 +125,7 @@ it("serves the picture only for what is playing", async () => {
     Date.now(),
   );
   const image = vi.fn(async () => ({ type: "image/jpeg", data: new Uint8Array([1, 2]).buffer }));
-  const app = createApp({ tracks: async () => [], cues: async () => [], image }, watcher, {} as Library);
+  const app = createApp({ tracks: async () => [], cues: async () => [], media: noMedia, image }, watcher, {} as Library);
   const found = await app.request("/api/players/tv/image?item=episode");
   expect(found.headers.get("Content-Type")).toBe("image/jpeg");
   expect((await app.request("/api/players/tv/image?item=other")).status).toBe(409);

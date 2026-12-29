@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { ReadableStream } from "node:stream/web";
+import type { CardRequest } from "../shared/cards.ts";
 import type { Command, Cue, Track } from "../shared/protocol.ts";
+import { DuplicateError, type Cards } from "./cards/cards.ts";
 import type { Library } from "./dictionary/library.ts";
 import { lookup } from "./dictionary/lookup.ts";
 import type { Jellyfin } from "./jellyfin.ts";
@@ -49,10 +51,22 @@ function parseCommand(body: unknown): Command | null {
   return null;
 }
 
+function parseCard(body: unknown): CardRequest | null {
+  if (typeof body !== "object" || body === null) return null;
+  const { track, cues, offsetMs, start, length, word, reading } = body as Record<string, unknown>;
+  const whole = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+  if (!whole(track) || !whole(start) || !whole(length) || !Number.isFinite(offsetMs)) return null;
+  if (!Array.isArray(cues) || cues.length === 0 || cues.length > 20 || !cues.every(whole)) return null;
+  if (typeof word !== "string" || typeof reading !== "string" || !word || word.length > 100) return null;
+  return { track, cues, offsetMs: offsetMs as number, start, length, word, reading };
+}
+
+/** `cards` is null without Anki. */
 export function createApp(
-  jellyfin: Pick<Jellyfin, "tracks" | "cues" | "image">,
+  jellyfin: Pick<Jellyfin, "tracks" | "cues" | "image" | "media">,
   watcher: Watcher,
   library: Library,
+  cards: Cards | null = null,
 ): Hono {
   const app = new Hono();
 
@@ -130,6 +144,43 @@ export function createApp(
     if (!command) return c.json({ error: "unknown command" }, 400);
     await watcher.control(id, command);
     return c.body(null, 204);
+  });
+
+  app.post("/api/cards/check", async (c) => {
+    if (!cards) return c.json(null);
+    if (!c.req.header("Content-Type")?.startsWith("application/json")) return c.json({ error: "send JSON" }, 415);
+    const words: unknown = await c.req.json().catch(() => null);
+    const valid = (item: unknown): item is { word: string; reading: string } =>
+      typeof (item as { word?: unknown })?.word === "string" && typeof (item as { reading?: unknown }).reading === "string";
+    if (!Array.isArray(words) || words.length > 20 || !words.every(valid)) return c.json({ error: "send words" }, 400);
+    return c.json(await cards.check(words));
+  });
+
+  app.post("/api/players/:id/cards", async (c) => {
+    if (!cards) return c.json({ error: "Anki isn't set up" }, 404);
+    if (!c.req.header("Content-Type")?.startsWith("application/json")) return c.json({ error: "send JSON" }, 415);
+    const playing = watcher.playing(c.req.param("id"));
+    if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
+    const request = parseCard(await c.req.json().catch(() => null));
+    if (!request) return c.json({ error: "unknown card" }, 400);
+    const { itemId, mediaSourceId, player } = playing;
+    const all = await cues.get(`${itemId}/${mediaSourceId}/${request.track}`, () =>
+      jellyfin.cues(itemId, mediaSourceId, request.track),
+    );
+    const lines = request.cues.map((index) => all[index]).filter((cue) => cue !== undefined);
+    const entry = lookup(library.dictionaries, request.word, 0, true)?.entries.find(
+      ({ expression, reading }) => expression === request.word && reading === request.reading,
+    );
+    if (lines.length !== request.cues.length || !entry) return c.json({ error: "unknown card" }, 400);
+    const title = [player.title, player.detail].filter(Boolean).join(" · ");
+    try {
+      const media = await jellyfin.media(itemId, mediaSourceId);
+      await cards.make(entry, { itemId, title, cues: lines, ...media }, request);
+    } catch (error) {
+      if (error instanceof DuplicateError) return c.json({ error: "duplicate" }, 409);
+      throw error;
+    }
+    return c.body(null, 201);
   });
 
   app.get("/api/lookup", (c) => {
