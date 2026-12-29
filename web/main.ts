@@ -3,6 +3,7 @@ import { positionAt, type Command, type Cue, type Player, type PlayersMessage, t
 import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cues.ts";
 import { hasDictionaries, openDictionaries, refresh as refreshDictionaries } from "./dictionaries.ts";
 import { $, element, getJson } from "./dom.ts";
+import { setUpFonts } from "./fonts.ts";
 import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
 import { chooseTrack, load, save } from "./settings.ts";
 
@@ -17,6 +18,7 @@ const ui = {
   transcript: $("transcript"),
   follow: $("follow"),
   problem: $("problem"),
+  twice: $("twice"),
   transport: $("transport"),
   back: $("back"),
   replay: $("replay"),
@@ -293,6 +295,13 @@ function render(): void {
   ui.controls.hidden = !player;
   ui.transcript.hidden = !player || cues.length === 0;
   ui.transport.hidden = !player?.controllable;
+  ui.twice.hidden = !player?.openTwice;
+  setText(
+    ui.twice,
+    player?.openTwice
+      ? `This video is open twice in ${player.device}. Close the other one, or pausing and jumping may not reach the one you're watching.`
+      : "",
+  );
   const paused = player?.anchor.paused ?? false;
   ui.playpause.dataset.paused = String(paused);
   ui.playpause.setAttribute("aria-label", paused ? "Play" : "Pause");
@@ -452,11 +461,15 @@ window.addEventListener("resize", () => (centred = -1));
 /** Whether the lookup paused the player, so that closing it should resume. */
 let pausedForLookup = false;
 
-function startLookup(indexes: number[], at: number): void {
+function pauseForLookup(): void {
   if (hasDictionaries() && player?.controllable && !player.anchor.paused) {
     pausedForLookup = true;
     void control({ action: "pause" });
   }
+}
+
+function startLookup(indexes: number[], at: number): void {
+  pauseForLookup();
   showLine(indexes);
   ui.line.classList.remove("past");
   void lookUp(ui.line.textContent!, at);
@@ -465,6 +478,7 @@ function startLookup(indexes: number[], at: number): void {
 setUpLookup({
   ready: hasDictionaries,
   addDictionary: openDictionaries,
+  onReopen: pauseForLookup,
   mark: (start, end) => {
     const text = ui.line.textContent!;
     ui.line.replaceChildren(text.slice(0, start), element("mark", "", text.slice(start, end)), text.slice(end));
@@ -531,6 +545,7 @@ async function keepAwake(): Promise<void> {
 }
 document.addEventListener("click", () => void keepAwake());
 
+setUpFonts();
 render();
 connect();
 void refreshDictionaries();

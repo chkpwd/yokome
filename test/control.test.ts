@@ -34,7 +34,8 @@ function setup() {
     });
   const anchor = () => watcher.message().players[0]!.anchor;
   const position = () => positionAt(anchor(), Date.now());
-  return { control, report, send, anchor, position };
+  const openTwice = () => watcher.message().players[0]!.openTwice;
+  return { control, report, send, anchor, position, openTwice };
 }
 
 beforeEach(() => void vi.useFakeTimers({ now: START }));
@@ -121,4 +122,77 @@ it("serves the picture only for what is playing", async () => {
   expect(found.headers.get("Content-Type")).toBe("image/jpeg");
   expect((await app.request("/api/players/tv/image?item=other")).status).toBe(409);
   expect(image).toHaveBeenCalledTimes(1);
+});
+
+describe("the same video open in two tabs", () => {
+  /** As logged from Firefox: one copy plays, the other stays paused at 520 s. */
+  const mix = (report: (positionMs: number, paused?: boolean) => void, rounds: number, from = 357_000) => {
+    for (let i = 0; i < rounds; i++) {
+      report(from + i * 10_000);
+      vi.advanceTimersByTime(7_000);
+      report(520_000, true);
+      vi.advanceTimersByTime(2_800);
+    }
+  };
+
+  it("follows the copy that plays and says that there are two", () => {
+    const { report, anchor, position, openTwice } = setup();
+    mix(report, 2);
+    for (let i = 2; i < 6; i++) {
+      mix(report, 1, 357_000 + i * 10_000);
+      expect(anchor().paused).toBe(false);
+      expect(Math.abs(position() - (367_000 + i * 10_000))).toBeLessThan(500);
+    }
+    expect(openTwice()).toBe(true);
+  });
+
+  it("still sends a pause, and keeps it while the other copy reports", async () => {
+    const { control, report, send, anchor, position } = setup();
+    mix(report, 4);
+    await send({ action: "pause" });
+    expect(control).toHaveBeenCalledWith("tv", { action: "pause" });
+    const held = position();
+    vi.advanceTimersByTime(3_000);
+    for (let i = 0; i < 4; i++) {
+      report(held, true);
+      vi.advanceTimersByTime(5_000);
+      report(520_000, true);
+      vi.advanceTimersByTime(5_000);
+      expect(anchor()).toMatchObject({ paused: true, positionMs: held });
+    }
+  });
+
+  it("drops the warning once the other copy is closed", () => {
+    const { report, openTwice } = setup();
+    mix(report, 4);
+    expect(openTwice()).toBe(true);
+    for (let i = 0; i < 4; i++) {
+      report(397_000 + i * 10_000);
+      vi.advanceTimersByTime(9_900);
+    }
+    expect(openTwice()).toBe(false);
+  });
+
+  it("follows the paused copy when the other one is closed", () => {
+    const { report, anchor, position, openTwice } = setup();
+    mix(report, 4);
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(9_900);
+      report(520_000, true);
+    }
+    expect(anchor().paused).toBe(true);
+    expect(position()).toBe(520_000);
+    expect(openTwice()).toBe(false);
+  });
+
+  it("is not mistaken for pausing twice in one place", () => {
+    const { report, anchor, openTwice } = setup();
+    report(60_000, true);
+    vi.advanceTimersByTime(5_000);
+    report(60_000);
+    vi.advanceTimersByTime(4_900);
+    report(65_000, true);
+    expect(anchor()).toMatchObject({ paused: true, positionMs: 65_000 });
+    expect(openTwice()).toBe(false);
+  });
 });

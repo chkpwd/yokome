@@ -18,6 +18,8 @@ export interface Player {
   detail: string;
   /** Whether the TV app takes remote commands. */
   controllable: boolean;
+  /** Whether a second, paused copy of the video is open in the same browser. */
+  openTwice: boolean;
   anchor: Anchor;
 }
 

@@ -17,6 +17,12 @@ const GUESS_AFTER_MS = 950;
 const JUMP_MS = 1000;
 /** A report this soon after a command may still describe the time before it. */
 const COMMAND_GRACE_MS = 1500;
+/** A paused player repeats its position exactly, give or take rounding. */
+const SAME_SPOT_MS = 20;
+/** This many reports in a row from a second copy mean that it is the real one. */
+const TAKE_OVER_REPORTS = 3;
+/** A second copy reports every ten seconds or so while it is open. */
+const SECOND_COPY_GONE_MS = 30_000;
 /** Weight of a new report once the estimate has settled. */
 const SETTLED_GAIN = 0.25;
 
@@ -31,9 +37,22 @@ export class PlaybackSync {
   #lastCheckInMs: number | null = null;
   #reportsSinceJump = 0;
   #graceUntilMs = 0;
+  /** Where the player was last paused before a report from somewhere else. */
+  #leftPausedAtMs: number | null = null;
+  #ignoredInARow = 0;
+  #ignored = 0;
+  #lastIgnoredMs = 0;
 
   get anchor(): Anchor | null {
     return this.#anchor;
+  }
+
+  /**
+   * True while a paused copy of the video is open beside the one followed.
+   * Two tabs of one browser share a Jellyfin session, so their reports mix.
+   */
+  openTwice(nowMs: number): boolean {
+    return this.#ignored >= 2 && nowMs - this.#lastIgnoredMs < SECOND_COPY_GONE_MS;
   }
 
   /**
@@ -59,6 +78,7 @@ export class PlaybackSync {
     this.#lastCheckInMs = seen.checkInMs;
 
     if (seen.receivedAtMs < this.#graceUntilMs && this.#contradicts(seen)) return false;
+    if (isNewReport && this.#isSecondCopy(seen)) return false;
 
     if (seen.paused) {
       // Nothing is guessed while paused, so the position is always real.
@@ -106,6 +126,28 @@ export class PlaybackSync {
       provisional: false,
     };
     return true;
+  }
+
+  /**
+   * Spots a paused copy by its return to exactly the place that was left behind.
+   * A person who winds back to that place is believed after a few reports.
+   */
+  #isSecondCopy(seen: Observation): boolean {
+    const anchor = this.#anchor;
+    if (!anchor) return false;
+    const elsewhere = Math.abs(seen.positionMs - positionAt(anchor, seen.receivedAtMs)) >= JUMP_MS;
+    const known =
+      this.#leftPausedAtMs !== null && Math.abs(seen.positionMs - this.#leftPausedAtMs) <= SAME_SPOT_MS;
+    if (seen.paused && elsewhere && known && this.#ignoredInARow < TAKE_OVER_REPORTS - 1) {
+      this.#ignoredInARow++;
+      this.#ignored++;
+      this.#lastIgnoredMs = seen.receivedAtMs;
+      return true;
+    }
+    if (seen.paused && elsewhere && known) this.#ignored = 0; // it was the real one after all
+    this.#ignoredInARow = 0;
+    if (anchor.paused && !anchor.provisional && elsewhere) this.#leftPausedAtMs = anchor.positionMs;
+    return false;
   }
 
   #contradicts(seen: Observation): boolean {

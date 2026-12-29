@@ -6,6 +6,7 @@ import { dropsAfterEnd, highMorae, morae } from "./pitch.ts";
 const panel = $("lookup");
 const results = $("results");
 const back = $<HTMLButtonElement>("lookup-back");
+const words = $("words");
 
 interface Options {
   /** Whether any dictionary has been added. */
@@ -13,6 +14,8 @@ interface Options {
   addDictionary: () => void;
   /** Underlines a part of the line being looked up. */
   mark: (start: number, end: number) => void;
+  /** A word from the list of earlier ones is being shown again. */
+  onReopen: () => void;
   onClose: (resume: boolean) => void;
 }
 
@@ -91,11 +94,33 @@ export async function lookUp(text: string, index: number): Promise<void> {
     options.mark(current.start, current.end);
     if (found) {
       history = [found];
+      remember(found);
       show(found);
     } else message("No dictionary has this word.");
   } catch {
     if (mine === request) message("Couldn't look this up. Try again.");
   }
+}
+
+/** Keeps the words of this visit, newest first, for the wide layout. */
+function remember({ entries: [entry] }: Lookup): void {
+  if (!entry) return;
+  const list = words.querySelector("ul")!;
+  const known = [...list.children].find((item) => (item as HTMLElement).dataset.word === entry.expression);
+  known?.remove();
+  const again = button(entry.expression, () => {
+    options.onReopen();
+    history = [];
+    panel.hidden = false;
+    results.replaceChildren();
+    void follow(entry.expression);
+  });
+  if (entry.reading !== entry.expression) again.append(element("small", "", entry.reading));
+  const item = element("li", "", again);
+  item.dataset.word = entry.expression;
+  list.prepend(item);
+  while (list.children.length > 100) list.lastElementChild!.remove();
+  words.querySelector("p")!.hidden = true;
 }
 
 async function follow(word: string): Promise<void> {
