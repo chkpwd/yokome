@@ -1,5 +1,8 @@
 # Yokome
 
+> [!WARNING]
+> This is a vibe-coded project for my needs only. 
+
 Second-screen Japanese sentence mining for [Jellyfin](https://jellyfin.org). Watch on the TV, follow the Japanese subtitles on your phone or computer, tap a word to look it up, and turn it into an Anki card.
 
 ![Yokome on a computer: the current line and the transcript on the left, the definition of the tapped word on the right](docs/desktop.webp)
