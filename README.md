@@ -1,8 +1,21 @@
 # Yokome
 
-Second-screen Japanese sentence mining for Jellyfin. Watch on the TV and read along on your phone.
+Second-screen Japanese sentence mining for [Jellyfin](https://jellyfin.org). Watch on the TV, follow the Japanese subtitles on your phone or computer, tap a word to look it up, and turn it into an Anki card.
 
-**Status:** phase 4, Anki cards. The phone shows a transcript that scrolls in time with the TV, can pause, replay a line and seek, looks up a word when you tap it, and turns it into an Anki card.
+![Yokome on a computer: the current line and the transcript on the left, the definition of the tapped word on the right](docs/desktop.webp)
+
+<p>
+  <img src="docs/phone.webp" width="32%" alt="On a phone: the current line, the transcript below it, and buttons to go back, replay, pause and go on">
+  <img src="docs/phone-word.webp" width="32%" alt="A tapped word underlined in the line, with its definition and an Add to Anki button">
+  <img src="docs/phone-fonts.webp" width="32%" alt="The list of five Japanese fonts to choose from">
+</p>
+
+- **In sync.** The transcript follows the player, and you can pause, replay a line or jump to another one from it.
+- **Your dictionaries.** Yokome reads the same dictionary files as [Yomitan](https://github.com/yomidevs/yomitan), and finds the dictionary form of conjugated words.
+- **Cards in one tap.** A card gets the word, its meaning, the line, the sound of that line and a picture.
+- **Self-hosted.** Your phone only talks to Yokome, which keeps the Jellyfin and Anki keys to itself.
+
+**Status:** all of the above works. No new features are being added for now.
 
 ## Run it
 
@@ -79,5 +92,7 @@ npm run check && npm test
 ## License
 
 The conjugation rules in [src/server/yomitan](src/server/yomitan) come from [Yomitan](https://github.com/yomidevs/yomitan). The fonts, [Zen Old Mincho](https://github.com/googlefonts/zen-oldmincho), [BIZ UDPGothic](https://github.com/googlefonts/morisawa-biz-ud-gothic), [Klee One](https://github.com/fontworks-fonts/Klee), [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho) and [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic), use the SIL Open Font License.
+
+The show in the screenshots is made up. The definitions in them come from [Jitendex](https://jitendex.org) (CC BY-SA 4.0).
 
 GPL-3.0-only. See [LICENSE](LICENSE).
