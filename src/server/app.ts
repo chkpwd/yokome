@@ -5,6 +5,7 @@ import type { CardRequest } from "../shared/cards.ts";
 import { BUILT_IN, type PageDefaults } from "../shared/config.ts";
 import type { Command } from "../shared/protocol.ts";
 import { DuplicateError, type Cards } from "./cards/cards.ts";
+import { Frames, Superseded } from "./frames.ts";
 import type { Library } from "./dictionary/library.ts";
 import { lookup } from "./dictionary/lookup.ts";
 import type { Jellyfin } from "./jellyfin.ts";
@@ -53,6 +54,7 @@ export function createApp(
   defaults: PageDefaults = BUILT_IN,
 ): Hono {
   const app = new Hono();
+  const frames = new Frames(jellyfin);
 
   app.use("*", async (c, next) => {
     await next();
@@ -111,6 +113,21 @@ export function createApp(
     const image = await jellyfin.image(playing.itemId);
     if (!image) return c.json({ error: "no image" }, 404);
     return c.body(image.data, 200, { "Content-Type": image.type, "Cache-Control": "private, max-age=86400" });
+  });
+
+  // Only of what is playing, like the subtitles.
+  app.get("/api/players/:id/frame", async (c) => {
+    const playing = watcher.playing(c.req.param("id"));
+    if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
+    const at = Number(c.req.query("at") ?? NaN);
+    if (!Number.isInteger(at) || at < 0 || at > 24 * 60 * 60_000) return c.json({ error: "say when" }, 400);
+    try {
+      const picture = await frames.get(playing.itemId, playing.mediaSourceId, at);
+      return c.body(new Uint8Array(picture), 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" });
+    } catch (error) {
+      if (error instanceof Superseded) return c.json({ error: "skipped" }, 503);
+      throw error;
+    }
   });
 
   app.post("/api/players/:id/control", async (c) => {

@@ -17,5 +17,6 @@ export function pageDefaults(env: Record<string, string | undefined>, warn = con
     keyboard: flag("KEYBOARD_SHORTCUTS", BUILT_IN.keyboard),
     sidePanel: flag("SIDE_PANEL", BUILT_IN.sidePanel),
     listening: flag("LISTENING_MODE", BUILT_IN.listening),
+    sceneFrame: flag("SCENE_FRAME", BUILT_IN.sceneFrame),
   };
 }
