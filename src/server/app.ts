@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { ReadableStream } from "node:stream/web";
 import type { CardRequest } from "../shared/cards.ts";
+import { BUILT_IN, type PageDefaults } from "../shared/config.ts";
 import type { Command } from "../shared/protocol.ts";
 import { DuplicateError, type Cards } from "./cards/cards.ts";
 import type { Library } from "./dictionary/library.ts";
@@ -49,6 +50,7 @@ export function createApp(
   library: Library,
   cards: Cards | null = null,
   subtitles = new Subtitles(jellyfin),
+  defaults: PageDefaults = BUILT_IN,
 ): Hono {
   const app = new Hono();
 
@@ -64,6 +66,8 @@ export function createApp(
 
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/api/time", (c) => c.json({ serverTimeMs: Date.now() }, 200, { "Cache-Control": "no-store" }));
+
+  app.get("/api/config", (c) => c.json(defaults, 200, { "Cache-Control": "no-store" }));
 
   app.get("/api/events", (c) => {
     c.header("Cache-Control", "no-cache, no-transform");
