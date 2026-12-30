@@ -9,6 +9,7 @@ import { Frames, Superseded } from "./frames.ts";
 import type { Library } from "./dictionary/library.ts";
 import { lookup } from "./dictionary/lookup.ts";
 import type { Jellyfin } from "./jellyfin.ts";
+import { unstudied } from "./marks.ts";
 import { Subtitles } from "./subtitles.ts";
 import type { Watcher } from "./watcher.ts";
 
@@ -105,6 +106,16 @@ export function createApp(
     const index = Number(c.req.param("index"));
     const { itemId, mediaSourceId } = playing;
     return c.json(await subtitles.cues(itemId, mediaSourceId, index));
+  });
+
+  app.get("/api/players/:id/tracks/:index{[0-9]+}/unstudied", async (c) => {
+    const playing = watcher.playing(c.req.param("id"));
+    if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
+    // Without Anki or a dictionary there is nothing to tell words apart with.
+    if (!cards || !library.dictionaries.some(({ info }) => info.terms > 0)) return c.json(null);
+    const { itemId, mediaSourceId } = playing;
+    const lines = await subtitles.cues(itemId, mediaSourceId, Number(c.req.param("index")));
+    return c.json(await unstudied(library.dictionaries, lines, await cards.studied()));
   });
 
   app.get("/api/players/:id/image", async (c) => {

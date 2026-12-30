@@ -18,5 +18,6 @@ export function pageDefaults(env: Record<string, string | undefined>, warn = con
     sidePanel: flag("SIDE_PANEL", BUILT_IN.sidePanel),
     listening: flag("LISTENING_MODE", BUILT_IN.listening),
     sceneFrame: flag("SCENE_FRAME", BUILT_IN.sceneFrame),
+    markWords: flag("MARK_WORDS", BUILT_IN.markWords),
   };
 }

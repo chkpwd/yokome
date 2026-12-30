@@ -116,3 +116,23 @@ export function saveSceneFrame(on: boolean): void {
     // As above, it then lasts until reload.
   }
 }
+
+const MARKS_KEY = "yokome-mark-words";
+
+/** Whether words not studied yet are underlined. */
+export function loadMarkWords(fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(MARKS_KEY);
+    return saved === null ? fallback : saved === "on";
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveMarkWords(on: boolean): void {
+  try {
+    localStorage.setItem(MARKS_KEY, on ? "on" : "off");
+  } catch {
+    // As above, it then lasts until reload.
+  }
+}

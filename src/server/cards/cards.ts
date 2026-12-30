@@ -42,6 +42,8 @@ export interface Scene {
   cues: Cue[];
 }
 
+const STUDIED_FOR_MS = 5 * 60_000;
+
 /** The sound of a line often starts a little before its subtitle. */
 const MARGIN_MS = 250;
 
@@ -122,6 +124,25 @@ export class Cards {
       if (same.some((note) => note.modelName === noteType)) return "made";
       return same.length > 0 ? "known" : "none";
     });
+  }
+
+  #studied: { atMs: number; words: Promise<Set<string>> } | null = null;
+
+  /** The words whose card has been studied, in its own note type or the one it copies. Kept for a while. */
+  studied(nowMs = Date.now()): Promise<Set<string>> {
+    if (this.#studied && nowMs - this.#studied.atMs < STUDIED_FOR_MS) return this.#studied.words;
+    const words = this.#readStudied();
+    this.#studied = { atMs: nowMs, words };
+    words.catch(() => (this.#studied = null));
+    return words;
+  }
+
+  async #readStudied(): Promise<Set<string>> {
+    const { noteType, copyFrom } = this.#settings;
+    const types = [...new Set([noteType, copyFrom])].map((name) => quote("note", name)).join(" or ");
+    const ids = await this.#anki.call<number[]>("findNotes", { query: `(${types}) -is:new` });
+    const notes = ids.length > 0 ? await this.#anki.call<NoteInfo[]>("notesInfo", { notes: ids }) : [];
+    return new Set(notes.map((note) => plainText(note.fields[this.#fields.word]?.value ?? "")).filter(Boolean));
   }
 
   /** The cards made today, newest first. Anki decides when a day starts. */
