@@ -379,7 +379,16 @@ kbd { font: inherit; padding: 0 0.4rem; border: 1px solid var(--rule); }
   #words p { max-width: 26rem; padding: 1.25rem var(--edge); color: var(--dust); line-height: 1.6; }
   #words ul { flex: 1; min-height: 0; overflow-y: auto; list-style: none; padding: 0; }
   #words li { display: flex; }
-  #words-clear { align-self: start; padding: 0 var(--edge); color: var(--dust); font-size: 0.8125rem; text-decoration: underline; }
+  #words .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #words .tabs { display: flex; border-bottom: 1px solid var(--rule); }
+  #words .tabs button { justify-content: center; align-items: center; font: 400 0.875rem var(--text-font); color: var(--dust); }
+  #words .tabs button[aria-pressed="true"] { color: var(--chalk); box-shadow: inset 0 -2px var(--yellow); }
+  #cards-pane li { justify-content: space-between; align-items: center; }
+  #cards-pane li div { min-width: 0; padding: 0.5rem var(--edge); }
+  #cards-pane strong { display: block; font: 600 1.375rem/1.5 var(--line-font); }
+  #cards-pane span { color: var(--dust); font-size: 0.875rem; }
+  #words .undo { width: auto; flex: none; font: 400 0.8125rem var(--text-font); text-decoration: underline; }
+  #words #words-clear { width: auto; display: block; font: 400 0.8125rem var(--text-font); align-self: start; padding: 0 var(--edge); color: var(--dust); font-size: 0.8125rem; text-decoration: underline; }
   #words .play-line { width: auto; flex: none; font: 400 0.875rem var(--text-font); color: var(--yellow); }
   #words li + li { border-top: 1px solid var(--rule); }
   #words button { display: flex; align-items: baseline; gap: 1rem; width: 100%; padding: 0.5rem var(--edge); text-align: left; font: 600 1.375rem/1.5 var(--line-font); }

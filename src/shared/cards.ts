@@ -14,3 +14,11 @@ export interface CardRequest {
 
 /** Whether a word has a card made by Yokome, a card from elsewhere, or none. */
 export type CardState = "made" | "known" | "none";
+
+/** A card that Yokome made today. */
+export interface MadeCard {
+  id: number;
+  word: string;
+  /** Without its markup. */
+  sentence: string;
+}

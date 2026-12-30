@@ -8,6 +8,7 @@ import { toFollow } from "./follow.ts";
 import { setUpFonts } from "./fonts.ts";
 import { fitLine, setUpLayout } from "./layout.ts";
 import { setUpThemes } from "./themes.ts";
+import { setUpToday } from "./today.ts";
 import { closeLookup, lookUp, lookupOpen, setPlayable, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
 import { chooseTrack, load, loadAutoFollow, loadListening, loadSidePanel, save, saveAutoFollow, saveListening, saveSidePanel } from "./settings.ts";
@@ -685,6 +686,7 @@ async function keepAwake(): Promise<void> {
 document.addEventListener("click", () => void keepAwake());
 
 setUpLayout();
+setUpToday();
 render();
 void start();
 void refreshDictionaries();

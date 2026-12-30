@@ -136,6 +136,15 @@ export function createApp(
     return c.json(await cards.check(words));
   });
 
+  app.get("/api/cards/today", async (c) =>
+    c.json(cards ? await cards.today() : null, 200, { "Cache-Control": "no-store" }),
+  );
+
+  // Browsers ask before another site may send DELETE, and Yokome never agrees.
+  app.delete("/api/cards/:id{[0-9]+}", async (c) =>
+    cards && (await cards.remove(Number(c.req.param("id")))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
+  );
+
   app.post("/api/players/:id/cards", async (c) => {
     if (!cards) return c.json({ error: "Anki isn't set up" }, 404);
     if (!c.req.header("Content-Type")?.startsWith("application/json")) return c.json({ error: "send JSON" }, 415);

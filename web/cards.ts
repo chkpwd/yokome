@@ -39,6 +39,10 @@ export async function addCardButtons(
       add.disabled = true;
       note.textContent = "";
     };
+    const made = () => {
+      done();
+      document.dispatchEvent(new Event("card-made"));
+    };
     async function make(): Promise<void> {
       add.disabled = true;
       add.textContent = "Adding…";
@@ -50,7 +54,7 @@ export async function addCardButtons(
       let problem = "Couldn't make the card. Try again.";
       try {
         const response = await post(`/api/players/${scene.playerId}/cards?item=${scene.itemId}`, request);
-        if (response.ok) return done();
+        if (response.ok) return made();
         const { error } = (await response.json()) as { error: string };
         if (error === "duplicate") return done();
         if (error === "not playing") problem = "This episode isn't playing any more.";
