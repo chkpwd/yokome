@@ -1,4 +1,5 @@
 import type { Command, Cue, Track } from "../shared/protocol.ts";
+import { fileName, type Video } from "./bazarr.ts";
 import type { Source } from "./cards/clip.ts";
 import { parseVtt } from "./vtt.ts";
 
@@ -118,6 +119,35 @@ export class Jellyfin {
     const sources = body.Items[0]?.MediaSources ?? [];
     const source = sources.find((candidate) => candidate.Id === mediaSourceId) ?? sources[0];
     return source?.MediaStreams ?? [];
+  }
+
+  /** What identifies a video to other programs. */
+  async identify(itemId: string): Promise<Video | null> {
+    type Item = {
+      Type?: string;
+      Path?: string;
+      SeriesId?: string;
+      ParentIndexNumber?: number;
+      IndexNumber?: number;
+      ProviderIds?: { Tvdb?: string; Imdb?: string };
+    };
+    const item = async (id: string) => {
+      const query = new URLSearchParams({ ids: id, fields: "Path,ProviderIds" });
+      return ((await (await this.#get(`/Items?${query}`, 15_000)).json()) as { Items: Item[] }).Items[0];
+    };
+    const video = await item(itemId);
+    if (!video?.Path) return null;
+    const episode =
+      video.Type === "Episode" && video.ParentIndexNumber != null && video.IndexNumber != null
+        ? { season: video.ParentIndexNumber, number: video.IndexNumber }
+        : undefined;
+    const ids = (episode && video.SeriesId ? await item(video.SeriesId) : video)?.ProviderIds;
+    return { file: fileName(video.Path), episode, tvdbId: Number(ids?.Tvdb) || undefined, imdbId: ids?.Imdb };
+  }
+
+  /** Has Jellyfin look for new files beside a video. It does so in its own time. */
+  async rescan(itemId: string): Promise<void> {
+    await this.#request(`/Items/${encodeURIComponent(itemId)}/Refresh?metadataRefreshMode=Default`, 15_000, "POST");
   }
 
   /** The first request for an embedded track reads the whole file, so allow minutes. */

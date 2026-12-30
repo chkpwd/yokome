@@ -4,6 +4,7 @@ import type { ReadableStream } from "node:stream/web";
 import type { CardRequest } from "../shared/cards.ts";
 import { BUILT_IN, type PageDefaults } from "../shared/config.ts";
 import type { Command } from "../shared/protocol.ts";
+import { UnknownVideo, type Bazarr } from "./bazarr.ts";
 import { DuplicateError, type Cards } from "./cards/cards.ts";
 import { Frames, Superseded } from "./frames.ts";
 import type { Library } from "./dictionary/library.ts";
@@ -47,12 +48,13 @@ function parseCard(body: unknown): CardRequest | null {
 
 /** `cards` is null without Anki. */
 export function createApp(
-  jellyfin: Pick<Jellyfin, "tracks" | "cues" | "image" | "media">,
+  jellyfin: Pick<Jellyfin, "tracks" | "cues" | "image" | "media" | "identify" | "rescan">,
   watcher: Watcher,
   library: Library,
   cards: Cards | null = null,
   subtitles = new Subtitles(jellyfin),
   defaults: PageDefaults = BUILT_IN,
+  bazarr: Bazarr | null = null,
 ): Hono {
   const app = new Hono();
   const frames = new Frames(jellyfin);
@@ -70,7 +72,7 @@ export function createApp(
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/api/time", (c) => c.json({ serverTimeMs: Date.now() }, 200, { "Cache-Control": "no-store" }));
 
-  app.get("/api/config", (c) => c.json(defaults, 200, { "Cache-Control": "no-store" }));
+  app.get("/api/config", (c) => c.json({ ...defaults, findSubtitles: bazarr !== null }, 200, { "Cache-Control": "no-store" }));
 
   app.get("/api/events", (c) => {
     c.header("Cache-Control", "no-cache, no-transform");
@@ -97,6 +99,8 @@ export function createApp(
     const playing = watcher.playing(c.req.param("id"));
     if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
     const refresh = Boolean(c.req.query("refresh"));
+    // After a search, Jellyfin may not have noticed the new file yet. The next look will.
+    if (refresh && bazarr) await jellyfin.rescan(playing.itemId).catch((error: Error) => console.error("Rescan:", error.message));
     return c.json(await subtitles.tracks(playing.itemId, playing.mediaSourceId, refresh));
   });
 
@@ -116,6 +120,22 @@ export function createApp(
     const { itemId, mediaSourceId } = playing;
     const lines = await subtitles.cues(itemId, mediaSourceId, Number(c.req.param("index")));
     return c.json(await unstudied(library.dictionaries, lines, await cards.studied()));
+  });
+
+  app.post("/api/players/:id/subtitles", async (c) => {
+    if (!bazarr) return c.json({ error: "Bazarr isn't set up" }, 404);
+    if (!c.req.header("Content-Type")?.startsWith("application/json")) return c.json({ error: "send JSON" }, 415);
+    const playing = watcher.playing(c.req.param("id"));
+    if (!playing || playing.itemId !== c.req.query("item")) return c.json({ error: "not playing" }, 409);
+    const video = await jellyfin.identify(playing.itemId);
+    try {
+      if (!video) throw new UnknownVideo();
+      await bazarr.search(video);
+    } catch (error) {
+      if (error instanceof UnknownVideo) return c.json({ error: "unknown video" }, 404);
+      throw error;
+    }
+    return c.body(null, 202);
   });
 
   app.get("/api/players/:id/image", async (c) => {

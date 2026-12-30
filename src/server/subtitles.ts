@@ -20,6 +20,10 @@ export class Cache<T> {
   delete(key: string): void {
     this.#entries.delete(key);
   }
+
+  deleteStartingWith(start: string): void {
+    for (const key of this.#entries.keys()) if (key.startsWith(start)) this.#entries.delete(key);
+  }
 }
 
 /** The tracks of videos and their lines, read from Jellyfin once. */
@@ -34,7 +38,10 @@ export class Subtitles {
 
   tracks(itemId: string, mediaSourceId: string, refresh = false): Promise<Track[]> {
     const key = `${itemId}/${mediaSourceId}`;
-    if (refresh) this.#tracks.delete(key);
+    if (refresh) {
+      this.#tracks.delete(key);
+      this.#cues.deleteStartingWith(`${key}/`); // a new file can renumber the tracks
+    }
     return this.#tracks.get(key, () => this.#jellyfin.tracks(itemId, mediaSourceId));
   }
 

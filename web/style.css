@@ -207,12 +207,13 @@ main { grid-area: main; position: relative; display: grid; grid-template: minmax
 #transcript li.active { color: var(--chalk); }
 #transcript li.active time { color: var(--yellow); }
 
-#follow, .main {
+#follow, #find-subtitles, .main {
   background: var(--yellow);
   color: var(--board);
   font-weight: 700;
 }
-#follow { position: absolute; right: 0; bottom: 0; padding: 0 var(--edge); }
+#follow, #find-subtitles { position: absolute; right: 0; bottom: 0; padding: 0 var(--edge); }
+#find-subtitles:disabled { cursor: default; opacity: 0.6; }
 .main { display: grid; place-items: center start; width: 100%; min-height: 3.25rem; padding: 0 var(--edge); }
 
 /* --- Controls --- */
@@ -363,9 +364,9 @@ kbd { font: inherit; padding: 0 0.4rem; border: 1px solid var(--rule); }
   body:not(.idle) .now { grid-area: header; padding-right: var(--edge); }
   body:not(.idle) #still, body:not(.idle) #lookup, body:not(.idle) #words { grid-area: side; min-width: 0; border-left: 1px solid var(--rule); }
   body:not(.idle) #still { align-self: start; width: 100%; object-position: 50% 50%; }
-  body:not(.idle) :is(#transcript, #notice, #follow) { grid-area: main; }
+  body:not(.idle) :is(#transcript, #notice, #follow, #find-subtitles) { grid-area: main; }
   body:not(.idle) #lookup { position: relative; inset: auto; }
-  #follow { position: relative; place-self: end; }
+  #follow, #find-subtitles { position: relative; place-self: end; }
   #transcript { border-top: 1px solid var(--rule); }
   #transcript::before, #transcript::after { height: 25dvh; }
   /* Two lines at the largest size, so the script below stays put. */
