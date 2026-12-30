@@ -60,6 +60,8 @@ If lines appear early or late, use − and + to shift them. The phone remembers 
 
 ## Controls
 
+When only one video is playing, Yokome shows it by itself. Tap "Stop" to leave it, for example when somebody else is watching; nothing is shown again until you pick it from the list. Untick "Auto-follow" to always be asked first. The browser remembers that choice. Stop and Auto-follow never pause or change what is playing.
+
 The line being said stays large at the top, with the transcript below it. On a computer or a sideways phone they sit side by side. The buttons go to the previous line, replay the current line, pause or play, and go to the next line. Tap a line in the transcript, or its time, to play from there. Scrolling by hand stops the transcript from following; tap "Back to current line" to resume.
 
 Drag the short bar under the current line to make its area taller or smaller. On a wide screen, the bar in the middle changes the width of the two halves. A double click on a bar puts it back. The browser remembers both.
