@@ -11,6 +11,7 @@ import { fitLine, setUpLayout } from "./layout.ts";
 import { setUpThemes } from "./themes.ts";
 import { setUpToday } from "./today.ts";
 import { joined, pieces, type Range } from "./marks.ts";
+import { setUpHelp } from "./help.ts";
 import { closeLookup, lookUp, lookupOpen, setPlayable, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
 import { chooseTrack, load, loadAutoFollow, loadListening, loadMarkWords, loadSceneFrame, loadSidePanel, save, saveAutoFollow, saveListening, saveMarkWords, saveSceneFrame, saveSidePanel } from "./settings.ts";
@@ -811,7 +812,7 @@ async function start(): Promise<void> {
   ui.sceneFrame.checked = sceneFrame;
   markWords = loadMarkWords(defaults.markWords);
   ui.markWords.checked = markWords;
-  $("keys").hidden = !keyboard;
+  setUpHelp(keyboard);
   connect();
 }
 

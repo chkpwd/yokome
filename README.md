@@ -95,6 +95,9 @@ On a computer, the keyboard works too:
 | `b` | Listening mode |
 | `[` `]` | Show lines earlier or later |
 | Esc | Close a definition |
+| ⌘ ? on a Mac, Ctrl ? elsewhere | Show this list |
+
+The "?" at the bottom right of the window opens the same list.
 
 Tick "Listening" to practise by ear: the lines are blurred until you tap one, and a second tap looks a word up.
 
