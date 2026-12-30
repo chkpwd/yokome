@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app.ts";
+import { Bazarr } from "./bazarr.ts";
 import { Anki } from "./cards/anki.ts";
 import { Cards } from "./cards/cards.ts";
 import { pageDefaults } from "./defaults.ts";
@@ -44,7 +45,8 @@ const cards = env.ANKI_URL
       syncAfterMs: env.ANKI_SYNC === "true" ? 60_000 : null,
     })
   : null;
-const app = createApp(jellyfin, watcher, library, cards, subtitles, pageDefaults(env));
+const bazarr = env.BAZARR_URL && env.BAZARR_API_KEY ? new Bazarr(env.BAZARR_URL, env.BAZARR_API_KEY) : null;
+const app = createApp(jellyfin, watcher, library, cards, subtitles, pageDefaults(env), bazarr);
 app.use("*", serveStatic({ root: process.env.WEB_ROOT ?? "./dist/web" }));
 
 const port = Number(process.env.PORT ?? 8080);

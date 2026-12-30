@@ -42,6 +42,7 @@ Open it on your phone, then play something on the TV.
 | `ANKI_DECK` | Where new cards go. Default `Japanese::Mining`. It is made if it doesn't exist. |
 | `ANKI_NOTE_TYPE` | The note type for new cards. Default `Yokome`. |
 | `ANKI_COPY_FROM` | The note type to copy if that one doesn't exist yet. Default `Kaishi 1.5k`. |
+| `BAZARR_URL`, `BAZARR_API_KEY` | Where Bazarr is, to find missing subtitles. Off unless both are set. |
 | `ANKI_FIELDS` | Other field names, as JSON such as `{"word":"Expression","audio":"SentenceAudio"}`. The names on the left are `word`, `reading`, `meaning`, `wordFurigana`, `sentence`, `sentenceFurigana`, `audio`, `picture`, `source`, `pitch` and `frequency`. |
 | `ANKI_SYNC` | `true` syncs Anki with AnkiWeb one minute after the last new card. |
 | `PREPARE_LIBRARY` | Hours such as `1-7` in which to prepare the subtitles of the whole library. Off by default. See [Subtitles](#subtitles). |
@@ -126,6 +127,10 @@ On a computer or tablet, "Today's cards" in the side panel lists what Yokome add
 ## Words you haven't studied
 
 With "Underline words you haven't studied in Anki" ticked under "Style", words get a dotted underline unless their card, in the Yokome or Kaishi note type, has been studied at least once. It needs Anki and a dictionary. Particles and other very short kana are left alone, and since Japanese has no spaces, some words will be split wrongly. The list of studied words is read every five minutes at most.
+
+## Missing subtitles
+
+Set `BAZARR_URL` and `BAZARR_API_KEY`, and a video without Japanese subtitles gets a "Find Japanese subtitles" button. [Bazarr](https://www.bazarr.media) searches, and Yokome asks Jellyfin to rescan until the track turns up. Bazarr must manage the video through Sonarr or Radarr, and have a provider with Japanese subtitles set up.
 
 ## How sync works
 

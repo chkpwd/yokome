@@ -40,6 +40,7 @@ const ui = {
   stop: $("stop"),
   auto: $<HTMLInputElement>("auto"),
   panel: $("panel"),
+  find: $<HTMLButtonElement>("find-subtitles"),
   sceneFrame: $<HTMLInputElement>("scene-frame"),
   markWords: $<HTMLInputElement>("mark-words"),
   listening: $<HTMLInputElement>("listening"),
@@ -145,6 +146,8 @@ function showState(): void {
 async function open(): Promise<void> {
   const mine = ++request;
   tracks = [];
+  looked = false;
+  setSearching(false);
   setCues([]);
   ui.track.replaceChildren();
   if (!player) return;
@@ -156,6 +159,7 @@ async function open(): Promise<void> {
     const found = await getJson<Track[]>(`/api/players/${id}/tracks?item=${itemId}`);
     if (mine !== request) return;
     tracks = found;
+    looked = true;
   } catch {
     if (mine === request) retry("Couldn't load the subtitle tracks.", open);
     return;
@@ -249,6 +253,71 @@ ui.auto.addEventListener("change", () => {
   update();
 });
 
+// --- Missing subtitles ----------------------------------------------------
+
+/** Whether the server can ask Bazarr. */
+let canFind = false;
+/** Whether the tracks of this video are known. */
+let looked = false;
+
+const SEARCH_EVERY_MS = 10_000;
+const SEARCHES = 18;
+
+function setSearching(on: boolean): void {
+  ui.find.disabled = on;
+  ui.find.textContent = on ? "Searching…" : "Find Japanese subtitles";
+}
+
+/** Bazarr only says that it will search, so this looks for the track until it turns up. */
+async function findSubtitles(): Promise<void> {
+  if (!player) return;
+  const { id, itemId } = player;
+  const mine = request;
+  const stale = () => mine !== request;
+  const say = (text: string) => {
+    notice = text;
+    render();
+  };
+  setSearching(true);
+  try {
+    const response = await fetch(`/api/players/${id}/subtitles?item=${itemId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (stale()) return;
+    if (!response.ok) {
+      setSearching(false);
+      return say(response.status === 404 ? "Bazarr doesn't have this video." : "Couldn't ask Bazarr. Try again.");
+    }
+  } catch {
+    if (!stale()) {
+      setSearching(false);
+      say("Couldn't ask Bazarr. Try again.");
+    }
+    return;
+  }
+  say("Bazarr is searching. This can take a few minutes.");
+  for (let i = 0; i < SEARCHES; i++) {
+    await new Promise((done) => setTimeout(done, SEARCH_EVERY_MS));
+    if (stale()) return;
+    const found = await getJson<Track[]>(`/api/players/${id}/tracks?item=${itemId}&refresh=1`).catch(() => null);
+    if (stale()) return;
+    const choice = found?.find((track) => track.suggested);
+    if (found && choice) {
+      tracks = found;
+      fillTracks();
+      setSearching(false);
+      await show(choice.index);
+      return;
+    }
+  }
+  setSearching(false);
+  say("No subtitles turned up. Bazarr's history says what it found.");
+}
+
+ui.find.addEventListener("click", () => void findSubtitles());
+
 // --- Timing control -------------------------------------------------------
 
 function setOffset(ms: number): void {
@@ -320,6 +389,7 @@ function render(): void {
   document.body.classList.toggle("choosing", choosing);
   showStill(ui.still, player);
   setPlayable(player?.controllable ? player.itemId : null);
+  ui.find.hidden = !canFind || !player || !looked || tracks.some((track) => track.suggested);
   ui.line.hidden = !player || cues.length === 0;
   ui.controls.hidden = !player;
   ui.transcript.hidden = !player || cues.length === 0;
@@ -734,6 +804,7 @@ async function start(): Promise<void> {
   autoFollow = loadAutoFollow(defaults.autoFollow);
   ui.auto.checked = autoFollow;
   keyboard = defaults.keyboard;
+  canFind = "findSubtitles" in defaults && defaults.findSubtitles === true;
   showSidePanel(loadSidePanel(defaults.sidePanel));
   setListening(loadListening(defaults.listening));
   sceneFrame = loadSceneFrame(defaults.sceneFrame);
