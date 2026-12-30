@@ -4,6 +4,7 @@ import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cue
 import { hasDictionaries, openDictionaries, refresh as refreshDictionaries } from "./dictionaries.ts";
 import { $, element, getJson } from "./dom.ts";
 import { setUpFonts } from "./fonts.ts";
+import { fitLine, setUpLayout } from "./layout.ts";
 import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
 import { chooseTrack, load, save } from "./settings.ts";
 
@@ -380,9 +381,7 @@ function showLine(indexes: number[]): void {
   lineShown = indexes;
   const text = indexes.map((index) => cues[index]!.text).join("\n");
   ui.line.textContent = text;
-  // About eleven characters fit across a phone at the largest size.
-  const length = text.split("\n").reduce((sum, part) => sum + Math.ceil(part.length / 11) * 11, 0);
-  ui.line.dataset.size = length <= 33 ? "" : length <= 55 ? "long" : "longest";
+  fitLine();
   ui.line.scrollTop = 0;
 }
 
@@ -419,11 +418,15 @@ function setCues(next: Cue[]): void {
     seek.addEventListener("click", () => playLine(cue));
     const text = document.createElement("p");
     text.textContent = cue.text;
-    text.addEventListener("click", (event) => {
-      const at = tappedIndex(text, event);
-      if (at !== null) startLookup([index], at);
-    });
     row.append(seek, text);
+    row.addEventListener("click", (event) => {
+      if (seek.contains(event.target as Node) || !getSelection()?.isCollapsed) return;
+      const at = tappedIndex(text, event);
+      if (at === null) return playLine(cue);
+      const elsewhere = !spoken.includes(index);
+      const paused = startLookup([index], at);
+      if (elsewhere) void paused.then(() => moveTo(cue));
+    });
     return row;
   });
   ui.transcript.replaceChildren(...rows);
@@ -461,15 +464,16 @@ window.addEventListener("resize", () => (centred = -1));
 /** Whether the lookup paused the player, so that closing it should resume. */
 let pausedForLookup = false;
 
-function pauseForLookup(): void {
+async function pauseForLookup(): Promise<void> {
   if (hasDictionaries() && player?.controllable && !player.anchor.paused) {
     pausedForLookup = true;
-    void control({ action: "pause" });
+    await control({ action: "pause" });
   }
 }
 
-function startLookup(indexes: number[], at: number): void {
-  pauseForLookup();
+/** Resolves when the player has been told to pause. */
+function startLookup(indexes: number[], at: number): Promise<void> {
+  const paused = pauseForLookup();
   showLine(indexes);
   ui.line.classList.remove("past");
   const track = Number(ui.track.value);
@@ -478,12 +482,13 @@ function startLookup(indexes: number[], at: number): void {
       ? { playerId: player.id, itemId: player.itemId, track, cues: indexes, offsetMs }
       : null;
   void lookUp(ui.line.textContent!, at, scene);
+  return paused;
 }
 
 setUpLookup({
   ready: hasDictionaries,
   addDictionary: openDictionaries,
-  onReopen: pauseForLookup,
+  onReopen: () => void pauseForLookup(),
   mark: (start, end) => {
     const text = ui.line.textContent!;
     ui.line.replaceChildren(text.slice(0, start), element("mark", "", text.slice(start, end)), text.slice(end));
@@ -516,8 +521,15 @@ async function control(command: Command): Promise<void> {
   }
 }
 
+/** Goes to a line without starting the player. Just inside it, so that it counts as the current one. */
+function moveTo(cue: Cue): void {
+  if (!player?.controllable) return;
+  setFollowing(true);
+  void control({ action: "seek", positionMs: Math.max(cue.startMs + offsetMs + 50, 0) });
+}
+
 function playLine(cue: Cue | undefined): void {
-  if (!cue || !player) return;
+  if (!cue || !player?.controllable) return;
   closeLookup(false);
   setFollowing(true);
   const { paused } = player.anchor;
@@ -551,6 +563,7 @@ async function keepAwake(): Promise<void> {
 document.addEventListener("click", () => void keepAwake());
 
 setUpFonts();
+setUpLayout();
 render();
 connect();
 void refreshDictionaries();

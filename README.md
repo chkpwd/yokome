@@ -60,7 +60,9 @@ If lines appear early or late, use − and + to shift them. The phone remembers 
 
 ## Controls
 
-The line being said stays large at the top, with the transcript below it. On a computer or a sideways phone they sit side by side. The buttons go to the previous line, replay the current line, pause or play, and go to the next line. Tap a time in the transcript to jump there. Scrolling by hand stops the transcript from following; tap "Back to current line" to resume.
+The line being said stays large at the top, with the transcript below it. On a computer or a sideways phone they sit side by side. The buttons go to the previous line, replay the current line, pause or play, and go to the next line. Tap a line in the transcript, or its time, to play from there. Scrolling by hand stops the transcript from following; tap "Back to current line" to resume.
+
+Drag the short bar under the current line to make its area taller or smaller. On a wide screen, the bar in the middle changes the width of the two halves. A double click on a bar puts it back. The browser remembers both.
 
 The buttons only appear when the TV app accepts remote control from Jellyfin.
 
@@ -68,7 +70,7 @@ The buttons only appear when the TV app accepts remote control from Jellyfin.
 
 Yokome comes without dictionaries. Tap Dictionaries at the top and add the same `.zip` files that Yomitan uses. [Jitendex](https://jitendex.org) is a good free one to start with. It takes about 15 seconds to import and 600 MB of disk space. Definitions, pitch accents and frequencies work. Kanji dictionaries and images do not.
 
-Tap a word in the current line or the transcript to look it up. This pauses the TV, and closing the definition resumes it. Conjugated forms find the dictionary form, and a tap in the middle of a word finds the whole word. If it picked too much, tap the character you want inside the underlined word.
+Tap a word in the current line or the transcript to look it up. This pauses the TV, and closing the definition resumes it. If the word is in another line of the transcript, the TV moves to that line. Conjugated forms find the dictionary form, and a tap in the middle of a word finds the whole word. If it picked too much, tap the character you want inside the underlined word.
 
 Adding a newer release of a dictionary replaces the old one when only the date in the title differs.
 
