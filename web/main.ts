@@ -10,7 +10,7 @@ import { fitLine, setUpLayout } from "./layout.ts";
 import { setUpThemes } from "./themes.ts";
 import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
-import { chooseTrack, load, loadAutoFollow, save, saveAutoFollow } from "./settings.ts";
+import { chooseTrack, load, loadAutoFollow, loadSidePanel, save, saveAutoFollow, saveSidePanel } from "./settings.ts";
 
 const ui = {
   title: $("title"),
@@ -36,6 +36,7 @@ const ui = {
   later: $("later"),
   stop: $("stop"),
   auto: $<HTMLInputElement>("auto"),
+  panel: $("panel"),
 };
 
 let players: Player[] = [];
@@ -565,6 +566,23 @@ ui.back.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePositi
 ui.replay.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 0)));
 ui.forward.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 1)));
 
+// --- The panel beside the script ------------------------------------------
+
+let sidePanel = BUILT_IN.sidePanel;
+
+function showSidePanel(open: boolean): void {
+  sidePanel = open;
+  document.body.classList.toggle("no-side", !open);
+  ui.panel.textContent = open ? "Hide panel" : "Show panel";
+  ui.panel.setAttribute("aria-expanded", String(open));
+  centred = -1; // the lines wrap differently now
+}
+
+ui.panel.addEventListener("click", () => {
+  showSidePanel(!sidePanel);
+  saveSidePanel(sidePanel);
+});
+
 // --- Keyboard ---------------------------------------------------------------
 
 const press: Record<Action, () => void> = {
@@ -575,6 +593,10 @@ const press: Record<Action, () => void> = {
   follow: () => setFollowing(true),
   earlier: () => setOffset(offsetMs - 100),
   later: () => setOffset(offsetMs + 100),
+  panel: () => {
+    // Only where the button is, so that a key can't change what isn't on screen.
+    if (ui.panel.offsetParent) ui.panel.click();
+  },
 };
 
 document.addEventListener("keydown", (event) => {
@@ -599,6 +621,7 @@ async function start(): Promise<void> {
   autoFollow = loadAutoFollow(defaults.autoFollow);
   ui.auto.checked = autoFollow;
   keyboard = defaults.keyboard;
+  showSidePanel(loadSidePanel(defaults.sidePanel));
   $("keys").hidden = !keyboard;
   connect();
 }

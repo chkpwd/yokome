@@ -58,6 +58,7 @@ These set how the page starts out. What somebody then picks in a browser is reme
 | `DEFAULT_FONT` | `blackboard` (the default), `textbook`, `novel`, `clear` or `round`. |
 | `AUTO_FOLLOW` | `false` to ask which video to show instead of showing the only one. Default `true`. |
 | `KEYBOARD_SHORTCUTS` | `false` to turn the keys off. Default `true`. This one can't be changed in the browser. |
+| `SIDE_PANEL` | `false` to start with the panel beside the script closed. Default `true`. |
 
 ## Subtitles
 
@@ -86,8 +87,11 @@ On a computer, the keyboard works too:
 | `r` | Replay line |
 | Space | Pause or play |
 | `f` | Back to current line |
+| `s` | Hide or show the side panel |
 | `[` `]` | Show lines earlier or later |
 | Esc | Close a definition |
+
+On a computer or tablet, "Hide panel" gives the script the whole width. Definitions then open over it.
 
 "Style" has the fonts and the themes: the green blackboard, or one of the four [Catppuccin](https://catppuccin.com) flavours.
 
