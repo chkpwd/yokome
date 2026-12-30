@@ -22,6 +22,54 @@
   font-family: var(--text-font);
 }
 
+/* Repeated here for its swatch, inside a page of another theme. */
+[data-theme="blackboard"] {
+  color-scheme: dark;
+  --board: #14231d;
+  --rule: #34493f;
+  --chalk: #eff1e8;
+  --dust: #9bb0a4;
+  --yellow: #f5d76b;
+  --pink: #f4a9a4;
+}
+/* Catppuccin. Its mauve takes the place of the yellow chalk. */
+[data-theme="latte"] {
+  color-scheme: light;
+  --board: #eff1f5;
+  --rule: #ccd0da;
+  --chalk: #4c4f69;
+  --dust: #6c6f85;
+  --yellow: #8839ef;
+  --pink: #d20f39;
+}
+[data-theme="frappe"] {
+  color-scheme: dark;
+  --board: #303446;
+  --rule: #51576d;
+  --chalk: #c6d0f5;
+  --dust: #a5adce;
+  --yellow: #ca9ee6;
+  --pink: #e78284;
+}
+[data-theme="macchiato"] {
+  color-scheme: dark;
+  --board: #24273a;
+  --rule: #494d64;
+  --chalk: #cad3f5;
+  --dust: #a5adcb;
+  --yellow: #c6a0f6;
+  --pink: #ed8796;
+}
+[data-theme="mocha"] {
+  color-scheme: dark;
+  --board: #1e1e2e;
+  --rule: #45475a;
+  --chalk: #cdd6f4;
+  --dust: #a6adc8;
+  --yellow: #cba6f7;
+  --pink: #f38ba8;
+}
+
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 
@@ -253,10 +301,16 @@ label.main { position: relative; cursor: pointer; }
 label.main:focus-within { outline: 2px solid var(--chalk); outline-offset: -4px; }
 #dictionary-files { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
-#font-list { border: 0; padding: 0; min-width: 0; }
-#font-list label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.25rem 1rem; align-items: center; padding: 1rem var(--edge); border-top: 1px solid var(--rule); cursor: pointer; }
-#font-list input { appearance: none; width: 1.25rem; height: 1.25rem; margin: 0; border: 1px solid var(--dust); border-radius: 50%; }
-#font-list input:checked { border: 0.375rem solid var(--yellow); }
+.choices { border: 0; padding: 0; min-width: 0; }
+.choices label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.25rem 1rem; align-items: center; padding: 1rem var(--edge); border-top: 1px solid var(--rule); cursor: pointer; }
+.choices input { appearance: none; width: 1.25rem; height: 1.25rem; margin: 0; border: 1px solid var(--dust); border-radius: 50%; }
+.choices input:checked { border: 0.375rem solid var(--yellow); }
+.swatch { justify-self: start; padding: 0.25rem 0.75rem; border: 1px solid var(--rule); background: var(--board); color: var(--yellow); font: 600 1.25rem/1.4 var(--line-font); }
+dialog h3 { padding: 1.5rem var(--edge) 0.5rem; font-size: 0.875rem; color: var(--dust); }
+#keys { padding-bottom: 1.5rem; }
+#keys dl { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1.5rem; padding: 0 var(--edge); }
+kbd { font: inherit; padding: 0 0.4rem; border: 1px solid var(--rule); }
+@media (hover: none) and (pointer: coarse) { #keys { display: none; } }
 .sample { font-size: 1.625rem; font-weight: 600; line-height: 1.4; }
 .name { grid-column: 2; color: var(--dust); font-size: 0.875rem; }
 .name b { color: var(--chalk); font-weight: 400; margin-right: 0.5rem; }

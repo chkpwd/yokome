@@ -40,11 +40,12 @@ export function chooseTrack(tracks: Track[], wanted: Settings["track"]): Track |
 const AUTO_KEY = "yokome-auto-follow";
 
 /** Whether to show a video as soon as it starts, without being asked. */
-export function loadAutoFollow(): boolean {
+export function loadAutoFollow(fallback: boolean): boolean {
   try {
-    return localStorage.getItem(AUTO_KEY) !== "off";
+    const saved = localStorage.getItem(AUTO_KEY);
+    return saved === null ? fallback : saved !== "off";
   } catch {
-    return true;
+    return fallback;
   }
 }
 

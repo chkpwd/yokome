@@ -4,6 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createApp } from "./app.ts";
 import { Anki } from "./cards/anki.ts";
 import { Cards } from "./cards/cards.ts";
+import { pageDefaults } from "./defaults.ts";
 import { Library } from "./dictionary/library.ts";
 import { Jellyfin } from "./jellyfin.ts";
 import { parseHours, Preparer } from "./prepare.ts";
@@ -43,7 +44,7 @@ const cards = env.ANKI_URL
       syncAfterMs: env.ANKI_SYNC === "true" ? 60_000 : null,
     })
   : null;
-const app = createApp(jellyfin, watcher, library, cards, subtitles);
+const app = createApp(jellyfin, watcher, library, cards, subtitles, pageDefaults(env));
 app.use("*", serveStatic({ root: process.env.WEB_ROOT ?? "./dist/web" }));
 
 const port = Number(process.env.PORT ?? 8080);

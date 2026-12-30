@@ -1,3 +1,4 @@
+import { BUILT_IN, type PageDefaults } from "../src/shared/config.ts";
 import { ClockOffset } from "../src/shared/clock-offset.ts";
 import { positionAt, type Command, type Cue, type Player, type PlayersMessage, type Track } from "../src/shared/protocol.ts";
 import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cues.ts";
@@ -6,7 +7,9 @@ import { $, element, getJson } from "./dom.ts";
 import { toFollow } from "./follow.ts";
 import { setUpFonts } from "./fonts.ts";
 import { fitLine, setUpLayout } from "./layout.ts";
+import { setUpThemes } from "./themes.ts";
 import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
+import { actionFor, type Action } from "./keys.ts";
 import { chooseTrack, load, loadAutoFollow, save, saveAutoFollow } from "./settings.ts";
 
 const ui = {
@@ -37,7 +40,8 @@ const ui = {
 
 let players: Player[] = [];
 let chosenId: string | null = null;
-let autoFollow = loadAutoFollow();
+let autoFollow = BUILT_IN.autoFollow;
+let keyboard = BUILT_IN.keyboard;
 /** Set by Stop, until something is picked. */
 let stopped = false;
 let player: Player | null = null;
@@ -229,7 +233,6 @@ ui.stop.addEventListener("click", () => {
   update();
 });
 
-ui.auto.checked = autoFollow;
 ui.auto.addEventListener("change", () => {
   autoFollow = ui.auto.checked;
   saveAutoFollow(autoFollow);
@@ -562,6 +565,44 @@ ui.back.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePositi
 ui.replay.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 0)));
 ui.forward.addEventListener("click", () => playLine(lineToPlay(cues, subtitlePosition(), 1)));
 
+// --- Keyboard ---------------------------------------------------------------
+
+const press: Record<Action, () => void> = {
+  back: () => ui.back.click(),
+  replay: () => ui.replay.click(),
+  forward: () => ui.forward.click(),
+  playpause: () => ui.playpause.click(),
+  follow: () => setFollowing(true),
+  earlier: () => setOffset(offsetMs - 100),
+  later: () => setOffset(offsetMs + 100),
+};
+
+document.addEventListener("keydown", (event) => {
+  const action = keyboard ? actionFor(event) : null;
+  if (!action || !player || document.querySelector("dialog[open]")) return;
+  const at = event.target as Element;
+  if (at.closest("select, textarea, input:not([type=checkbox])")) return;
+  // Space already presses whatever button or box has the focus.
+  if (event.key === " " && at.closest("button, input")) return;
+  if (["back", "replay", "forward", "playpause"].includes(action) && ui.transport.hidden) return;
+  event.preventDefault();
+  press[action]();
+});
+
+// --- Start ----------------------------------------------------------------
+
+/** Waits for the server's defaults, which decide whether a video is followed at once. */
+async function start(): Promise<void> {
+  const defaults = await getJson<PageDefaults>("/api/config").catch(() => BUILT_IN);
+  setUpThemes(defaults.theme);
+  setUpFonts(defaults.font);
+  autoFollow = loadAutoFollow(defaults.autoFollow);
+  ui.auto.checked = autoFollow;
+  keyboard = defaults.keyboard;
+  $("keys").hidden = !keyboard;
+  connect();
+}
+
 // --- Keeping the screen on ------------------------------------------------
 
 let lock: WakeLockSentinel | null = null;
@@ -576,10 +617,9 @@ async function keepAwake(): Promise<void> {
 }
 document.addEventListener("click", () => void keepAwake());
 
-setUpFonts();
 setUpLayout();
 render();
-connect();
+void start();
 void refreshDictionaries();
 void keepAwake();
 requestAnimationFrame(draw);

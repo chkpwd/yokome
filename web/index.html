@@ -18,7 +18,7 @@
         <p class="links">
           <span id="connection" role="status" data-state="connecting">Connecting</span>
           <button id="dictionaries-open" type="button">Dictionaries</button>
-          <button id="fonts-open" type="button">Fonts</button>
+          <button id="fonts-open" type="button">Style</button>
           <button id="stop" type="button" hidden aria-label="Stop following this video">Stop</button>
           <label><input id="auto" type="checkbox" checked /> Auto-follow</label>
         </p>
@@ -98,10 +98,25 @@
     </dialog>
     <dialog id="fonts" aria-labelledby="fonts-title">
       <div class="head">
-        <h2 id="fonts-title">Fonts</h2>
+        <h2 id="fonts-title">Style</h2>
         <button id="fonts-close" type="button">Done</button>
       </div>
-      <fieldset id="font-list" aria-labelledby="fonts-title"></fieldset>
+      <h3>Theme</h3>
+      <fieldset id="theme-list" class="choices" aria-label="Theme"></fieldset>
+      <h3>Font</h3>
+      <fieldset id="font-list" class="choices" aria-label="Font"></fieldset>
+      <section id="keys">
+        <h3>Keyboard</h3>
+        <dl>
+          <dt><kbd>j</kbd> <kbd>l</kbd></dt><dd>Next line</dd>
+          <dt><kbd>k</kbd> <kbd>h</kbd></dt><dd>Previous line</dd>
+          <dt><kbd>r</kbd></dt><dd>Replay line</dd>
+          <dt><kbd>Space</kbd></dt><dd>Pause or play</dd>
+          <dt><kbd>f</kbd></dt><dd>Back to current line</dd>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Lines earlier or later</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close a definition</dd>
+        </dl>
+      </section>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

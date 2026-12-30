@@ -49,6 +49,8 @@ const SAMPLE = "今日はいい天気ですね。";
 const dialog = $<HTMLDialogElement>("fonts");
 const list = $("font-list");
 
+let fallback: string | null = null;
+
 function saved(): Preset {
   let id: string | null = null;
   try {
@@ -56,7 +58,8 @@ function saved(): Preset {
   } catch {
     // Storage can be refused. The first preset is the default.
   }
-  return PRESETS.find((preset) => preset.id === id) ?? PRESETS[0]!;
+  const find = (wanted: string | null) => PRESETS.find((preset) => preset.id === wanted);
+  return find(id) ?? find(fallback) ?? PRESETS[0]!;
 }
 
 function use(preset: Preset): void {
@@ -75,7 +78,8 @@ function choose(preset: Preset): void {
   }
 }
 
-export function setUpFonts(): void {
+export function setUpFonts(preset: string): void {
+  fallback = preset;
   use(saved());
   $("fonts-open").addEventListener("click", () => {
     const current = saved();

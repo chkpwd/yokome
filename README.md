@@ -50,6 +50,15 @@ Open it on your phone, then play something on the TV.
 
 There is no login, and anyone who can open Yokome can control playback, change its dictionaries and add Anki cards. Keep Yokome on your home network or behind something that authenticates. Serve it over HTTPS, because Safari only keeps the screen awake on a secure page. If you use a reverse proxy, turn off response buffering for `/api/events`.
 
+These set how the page starts out. What somebody then picks in a browser is remembered there and wins over them.
+
+| Setting | What it does |
+| --- | --- |
+| `DEFAULT_THEME` | `blackboard` (the default), `latte`, `frappe`, `macchiato` or `mocha`. |
+| `DEFAULT_FONT` | `blackboard` (the default), `textbook`, `novel`, `clear` or `round`. |
+| `AUTO_FOLLOW` | `false` to ask which video to show instead of showing the only one. Default `true`. |
+| `KEYBOARD_SHORTCUTS` | `false` to turn the keys off. Default `true`. This one can't be changed in the browser. |
+
 ## Subtitles
 
 Text tracks work, embedded or as separate files. Image tracks such as PGS do not. The first time an embedded track is opened, Jellyfin has to read the whole video file to extract it, which can take a minute or two. It keeps the result.
@@ -67,6 +76,20 @@ The line being said stays large at the top, with the transcript below it. On a c
 Drag the short bar under the current line to make its area taller or smaller. On a wide screen, the bar in the middle changes the width of the two halves. A double click on a bar puts it back. The browser remembers both.
 
 The buttons only appear when the TV app accepts remote control from Jellyfin.
+
+On a computer, the keyboard works too:
+
+| Key | Does |
+| --- | --- |
+| `j` or `l` | Next line |
+| `k` or `h` | Previous line |
+| `r` | Replay line |
+| Space | Pause or play |
+| `f` | Back to current line |
+| `[` `]` | Show lines earlier or later |
+| Esc | Close a definition |
+
+"Style" has the fonts and the themes: the green blackboard, or one of the four [Catppuccin](https://catppuccin.com) flavours.
 
 ## Dictionaries
 
