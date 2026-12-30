@@ -140,6 +140,8 @@ h1, #detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #side-divider { display: none; }
 :is(#line-divider:is(:hover, :active), #side-divider:is(:hover, :active))::before { background: var(--yellow); }
 .idle :is(#line-divider, #side-divider), #line[hidden] ~ #line-divider { display: none; }
+/* Listening mode: the words are there to be tapped, but not read. */
+.listening :is(#line:not(.revealed), #transcript li:not(.revealed) p) { filter: blur(0.4em); -webkit-user-select: none; user-select: none; }
 /* 傍線, the line a teacher draws beside a word. */
 mark {
   background: none;
@@ -376,6 +378,9 @@ kbd { font: inherit; padding: 0 0.4rem; border: 1px solid var(--rule); }
   body:not(.idle) #still { max-height: 60dvh; }
   #words p { max-width: 26rem; padding: 1.25rem var(--edge); color: var(--dust); line-height: 1.6; }
   #words ul { flex: 1; min-height: 0; overflow-y: auto; list-style: none; padding: 0; }
+  #words li { display: flex; }
+  #words-clear { align-self: start; padding: 0 var(--edge); color: var(--dust); font-size: 0.8125rem; text-decoration: underline; }
+  #words .play-line { width: auto; flex: none; font: 400 0.875rem var(--text-font); color: var(--yellow); }
   #words li + li { border-top: 1px solid var(--rule); }
   #words button { display: flex; align-items: baseline; gap: 1rem; width: 100%; padding: 0.5rem var(--edge); text-align: left; font: 600 1.375rem/1.5 var(--line-font); }
   #words small { color: var(--dust); font: 400 0.875rem var(--text-font); }

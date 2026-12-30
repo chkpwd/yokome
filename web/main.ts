@@ -8,9 +8,9 @@ import { toFollow } from "./follow.ts";
 import { setUpFonts } from "./fonts.ts";
 import { fitLine, setUpLayout } from "./layout.ts";
 import { setUpThemes } from "./themes.ts";
-import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
+import { closeLookup, lookUp, lookupOpen, setPlayable, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
-import { chooseTrack, load, loadAutoFollow, loadSidePanel, save, saveAutoFollow, saveSidePanel } from "./settings.ts";
+import { chooseTrack, load, loadAutoFollow, loadListening, loadSidePanel, save, saveAutoFollow, saveListening, saveSidePanel } from "./settings.ts";
 
 const ui = {
   title: $("title"),
@@ -37,6 +37,7 @@ const ui = {
   stop: $("stop"),
   auto: $<HTMLInputElement>("auto"),
   panel: $("panel"),
+  listening: $<HTMLInputElement>("listening"),
 };
 
 let players: Player[] = [];
@@ -312,6 +313,7 @@ function render(): void {
   document.body.classList.toggle("idle", !player);
   document.body.classList.toggle("choosing", choosing);
   showStill(ui.still, player);
+  setPlayable(player?.controllable ? player.itemId : null);
   ui.line.hidden = !player || cues.length === 0;
   ui.controls.hidden = !player;
   ui.transcript.hidden = !player || cues.length === 0;
@@ -399,13 +401,47 @@ function showLine(indexes: number[]): void {
   lineShown = indexes;
   const text = indexes.map((index) => cues[index]!.text).join("\n");
   ui.line.textContent = text;
+  showRevealed();
   fitLine();
   ui.line.scrollTop = 0;
 }
 
 ui.line.addEventListener("click", (event) => {
+  if (reveal(lineShown)) return;
   const at = tappedIndex(ui.line, event);
   if (at !== null) startLookup(lineShown, at);
+});
+
+// --- Listening mode -------------------------------------------------------
+
+let listening = BUILT_IN.listening;
+/** Lines that were tapped to be read, by number. */
+const revealed = new Set<number>();
+
+function showRevealed(): void {
+  rows.forEach((row, index) => row.classList.toggle("revealed", revealed.has(index)));
+  ui.line.classList.toggle("revealed", lineShown.length > 0 && lineShown.every((index) => revealed.has(index)));
+}
+
+/** Shows hidden lines. True when there was something to show, so the tap is used up. */
+function reveal(indexes: number[]): boolean {
+  if (!listening || indexes.every((index) => revealed.has(index))) return false;
+  for (const index of indexes) revealed.add(index);
+  showRevealed();
+  return true;
+}
+
+function setListening(on: boolean): void {
+  listening = on;
+  ui.listening.checked = on;
+  document.body.classList.toggle("listening", on);
+  revealed.clear();
+  showRevealed();
+}
+
+ui.listening.addEventListener("change", () => {
+  setListening(ui.listening.checked);
+  saveListening(listening);
 });
 
 // --- Transcript -----------------------------------------------------------
@@ -420,6 +456,7 @@ function setCues(next: Cue[]): void {
   cues = next;
   shown = [];
   spoken = [];
+  revealed.clear();
   showLine([]);
   centred = -1;
   setFollowing(true);
@@ -439,6 +476,7 @@ function setCues(next: Cue[]): void {
     row.append(seek, text);
     row.addEventListener("click", (event) => {
       if (seek.contains(event.target as Node) || !getSelection()?.isCollapsed) return;
+      if (reveal([index])) return;
       const at = tappedIndex(text, event);
       if (at === null) return playLine(cue);
       const elsewhere = !spoken.includes(index);
@@ -448,6 +486,7 @@ function setCues(next: Cue[]): void {
     return row;
   });
   ui.transcript.replaceChildren(...rows);
+  showRevealed();
 }
 
 function centre(index: number): void {
@@ -499,7 +538,9 @@ function startLookup(indexes: number[], at: number): Promise<void> {
     player && tracks.some((candidate) => candidate.index === track)
       ? { playerId: player.id, itemId: player.itemId, track, cues: indexes, offsetMs }
       : null;
-  void lookUp(ui.line.textContent!, at, scene);
+  const first = cues[indexes[0]!];
+  const origin = player && first ? { itemId: player.itemId, title: [player.title, player.detail].filter(Boolean).join(" · "), atMs: first.startMs } : null;
+  void lookUp(ui.line.textContent!, at, scene, origin);
   return paused;
 }
 
@@ -507,6 +548,7 @@ setUpLookup({
   ready: hasDictionaries,
   addDictionary: openDictionaries,
   onReopen: () => void pauseForLookup(),
+  play: (atMs) => playLine({ startMs: atMs, endMs: atMs, text: "" }),
   mark: (start, end) => {
     const text = ui.line.textContent!;
     ui.line.replaceChildren(text.slice(0, start), element("mark", "", text.slice(start, end)), text.slice(end));
@@ -593,6 +635,7 @@ const press: Record<Action, () => void> = {
   follow: () => setFollowing(true),
   earlier: () => setOffset(offsetMs - 100),
   later: () => setOffset(offsetMs + 100),
+  listening: () => ui.listening.click(),
   panel: () => {
     // Only where the button is, so that a key can't change what isn't on screen.
     if (ui.panel.offsetParent) ui.panel.click();
@@ -622,6 +665,7 @@ async function start(): Promise<void> {
   ui.auto.checked = autoFollow;
   keyboard = defaults.keyboard;
   showSidePanel(loadSidePanel(defaults.sidePanel));
+  setListening(loadListening(defaults.listening));
   $("keys").hidden = !keyboard;
   connect();
 }

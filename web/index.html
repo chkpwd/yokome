@@ -22,6 +22,7 @@
           <button id="stop" type="button" hidden aria-label="Stop following this video">Stop</button>
           <button id="panel" type="button" aria-expanded="true">Hide panel</button>
           <label><input id="auto" type="checkbox" checked /> Auto-follow</label>
+          <label><input id="listening" type="checkbox" /> Listening</label>
         </p>
       </div>
       <img id="still" alt="" hidden />
@@ -34,6 +35,7 @@
     <aside id="words" aria-label="Words you looked up">
       <p>Click a word to see what it means. The words you look up are listed here.</p>
       <ul lang="ja"></ul>
+      <button id="words-clear" type="button" hidden>Clear words</button>
     </aside>
 
     <main>
@@ -115,6 +117,7 @@
           <dt><kbd>Space</kbd></dt><dd>Pause or play</dd>
           <dt><kbd>f</kbd></dt><dd>Back to current line</dd>
           <dt><kbd>s</kbd></dt><dd>Hide or show the side panel</dd>
+          <dt><kbd>b</kbd></dt><dd>Listening mode</dd>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Lines earlier or later</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close a definition</dd>
         </dl>

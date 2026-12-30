@@ -10,6 +10,8 @@ export interface PageDefaults {
   keyboard: boolean;
   /** Whether the picture and words are beside the script on wide screens. */
   sidePanel: boolean;
+  /** Whether lines are hidden until tapped. */
+  listening: boolean;
 }
 
-export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true };
+export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true, listening: false };
