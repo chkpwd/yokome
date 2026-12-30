@@ -96,3 +96,23 @@ export function saveListening(on: boolean): void {
     // As above, it then lasts until reload.
   }
 }
+
+const FRAME_KEY = "yokome-scene-frame";
+
+/** Whether the picture follows the current line. */
+export function loadSceneFrame(fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(FRAME_KEY);
+    return saved === null ? fallback : saved === "on";
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveSceneFrame(on: boolean): void {
+  try {
+    localStorage.setItem(FRAME_KEY, on ? "on" : "off");
+  } catch {
+    // As above, it then lasts until reload.
+  }
+}

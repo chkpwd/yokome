@@ -6,12 +6,13 @@ import { hasDictionaries, openDictionaries, refresh as refreshDictionaries } fro
 import { $, element, getJson } from "./dom.ts";
 import { toFollow } from "./follow.ts";
 import { setUpFonts } from "./fonts.ts";
+import { showFrame } from "./frame.ts";
 import { fitLine, setUpLayout } from "./layout.ts";
 import { setUpThemes } from "./themes.ts";
 import { setUpToday } from "./today.ts";
 import { closeLookup, lookUp, lookupOpen, setPlayable, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
-import { chooseTrack, load, loadAutoFollow, loadListening, loadSidePanel, save, saveAutoFollow, saveListening, saveSidePanel } from "./settings.ts";
+import { chooseTrack, load, loadAutoFollow, loadListening, loadSceneFrame, loadSidePanel, save, saveAutoFollow, saveListening, saveSceneFrame, saveSidePanel } from "./settings.ts";
 
 const ui = {
   title: $("title"),
@@ -38,6 +39,7 @@ const ui = {
   stop: $("stop"),
   auto: $<HTMLInputElement>("auto"),
   panel: $("panel"),
+  sceneFrame: $<HTMLInputElement>("scene-frame"),
   listening: $<HTMLInputElement>("listening"),
 };
 
@@ -387,8 +389,31 @@ function draw(): void {
     const target = Math.max(active[0] ?? latest, 0);
     if (following && target !== centred) centre(target);
   }
+  followPicture();
   requestAnimationFrame(draw);
 }
+
+// --- The picture of the moment --------------------------------------------
+
+let sceneFrame = BUILT_IN.sceneFrame;
+
+/** Asks for the picture of the current line, but only while the panel shows it. */
+function followPicture(): void {
+  const cue = cues[spoken[0] ?? -1];
+  const seen = sidePanel && ui.panel.offsetParent !== null && !lookupOpen() && document.visibilityState === "visible";
+  if (!sceneFrame || !player || !cue || !seen) return showFrame(ui.still, null);
+  const at = Math.max(Math.round((cue.startMs + cue.endMs) / 2 + offsetMs), 0);
+  showFrame(ui.still, `/api/players/${player.id}/frame?item=${player.itemId}&at=${at}`);
+}
+
+ui.sceneFrame.addEventListener("change", () => {
+  sceneFrame = ui.sceneFrame.checked;
+  saveSceneFrame(sceneFrame);
+  if (sceneFrame) return;
+  showFrame(ui.still, null);
+  ui.still.dataset.source = ""; // brings back the picture of the video
+  showStill(ui.still, player);
+});
 
 // --- The line being said --------------------------------------------------
 
@@ -667,6 +692,8 @@ async function start(): Promise<void> {
   keyboard = defaults.keyboard;
   showSidePanel(loadSidePanel(defaults.sidePanel));
   setListening(loadListening(defaults.listening));
+  sceneFrame = loadSceneFrame(defaults.sceneFrame);
+  ui.sceneFrame.checked = sceneFrame;
   $("keys").hidden = !keyboard;
   connect();
 }

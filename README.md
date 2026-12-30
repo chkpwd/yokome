@@ -60,6 +60,7 @@ These set how the page starts out. What somebody then picks in a browser is reme
 | `KEYBOARD_SHORTCUTS` | `false` to turn the keys off. Default `true`. This one can't be changed in the browser. |
 | `SIDE_PANEL` | `false` to start with the panel beside the script closed. Default `true`. |
 | `LISTENING_MODE` | `true` to start with the lines hidden until tapped. Default `false`. |
+| `SCENE_FRAME` | `true` to show the moment of the current line in place of the episode picture. Default `false`. |
 
 ## Subtitles
 
@@ -116,6 +117,8 @@ Tap "Add to Anki" in a definition. The card gets the word, its reading and meani
 The first card makes the deck and the note type. The note type is a copy, so changing how it looks doesn't affect the one it came from. [Kaishi 1.5k](https://github.com/donkuri/Kaishi) works without more settings. For another one, set `ANKI_COPY_FROM` and `ANKI_FIELDS`.
 
 Clips are cut from the original file through Jellyfin with ffmpeg. A 4K file can need several hundred MB of memory for a moment.
+
+The picture in the side panel can follow the current line: tick it under "Style". Each new line has ffmpeg read the video over the network, one picture at a time, so it is off unless you want it.
 
 On a computer or tablet, "Today's cards" in the side panel lists what Yokome added since Anki's day began. "Undo" deletes that card, along with any reviews of it.
 

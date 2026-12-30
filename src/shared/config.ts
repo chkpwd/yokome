@@ -12,6 +12,8 @@ export interface PageDefaults {
   sidePanel: boolean;
   /** Whether lines are hidden until tapped. */
   listening: boolean;
+  /** Whether the picture shows the moment of the current line. */
+  sceneFrame: boolean;
 }
 
-export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true, listening: false };
+export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true, listening: false, sceneFrame: false };
