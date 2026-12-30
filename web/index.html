@@ -32,10 +32,20 @@
     <div id="line-divider" role="separator" aria-orientation="horizontal" aria-label="Height of the current line" tabindex="0" title="Drag to resize, double-click to reset"></div>
     <div id="side-divider" role="separator" aria-orientation="vertical" aria-label="Width of the two halves" tabindex="0" title="Drag to resize, double-click to reset"></div>
 
-    <aside id="words" aria-label="Words you looked up">
-      <p>Click a word to see what it means. The words you look up are listed here.</p>
-      <ul lang="ja"></ul>
-      <button id="words-clear" type="button" hidden>Clear words</button>
+    <aside id="words" aria-label="Words and cards">
+      <div id="tabs" class="tabs" hidden>
+        <button id="tab-words" type="button" aria-pressed="true">Words</button>
+        <button id="tab-cards" type="button" aria-pressed="false">Today's cards</button>
+      </div>
+      <div id="words-pane" class="pane">
+        <p>Click a word to see what it means. The words you look up are listed here.</p>
+        <ul lang="ja"></ul>
+        <button id="words-clear" type="button" hidden>Clear words</button>
+      </div>
+      <div id="cards-pane" class="pane" hidden>
+        <p id="cards-note" role="status" hidden></p>
+        <ul lang="ja"></ul>
+      </div>
     </aside>
 
     <main>

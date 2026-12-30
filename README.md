@@ -117,6 +117,8 @@ The first card makes the deck and the note type. The note type is a copy, so cha
 
 Clips are cut from the original file through Jellyfin with ffmpeg. A 4K file can need several hundred MB of memory for a moment.
 
+On a computer or tablet, "Today's cards" in the side panel lists what Yokome added since Anki's day began. "Undo" deletes that card, along with any reviews of it.
+
 ## How sync works
 
 Jellyfin only learns the real position every few seconds, when the TV app reports it. In between, it guesses by adding one second per second. Yokome polls Jellyfin about twice a second while a phone is connected, uses only the positions that come straight from the TV, and runs its own clock in between. A seek or pause made with the TV remote therefore shows up on the phone at the TV's next report: within about 3 seconds for the official Android TV app and 5 for Moonfin. One made from the phone shows up right away, and the TV's next report confirms or corrects it.

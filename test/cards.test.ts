@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Anki } from "../src/server/cards/anki.ts";
 import { quote } from "../src/server/cards/anki.ts";
-import { Cards, fill } from "../src/server/cards/cards.ts";
+import { Cards, fill, plainText } from "../src/server/cards/cards.ts";
 import { furigana, furiganaInText } from "../src/server/cards/furigana.ts";
 import { meaning } from "../src/server/cards/meaning.ts";
 import { japaneseAudio } from "../src/server/jellyfin.ts";
@@ -102,5 +102,41 @@ describe("which words have cards", () => {
 
   it("allows the same spelling with another reading", async () => {
     expect(await cards([note("Yokome", "辛い", "からい")]).check([{ word: "辛い", reading: "つらい" }])).toEqual(["none"]);
+  });
+});
+
+describe("today's cards", () => {
+  const note = (noteId: number, word: string) => ({
+    noteId,
+    modelName: "Yokome",
+    fields: { Word: { value: word }, Sentence: { value: `a &lt;<b>${word}</b><br>b` } },
+  });
+  const setUp = () => {
+    const call = vi.fn(async (action: string, _params?: unknown) =>
+      action === "findNotes" ? [1, 2] : action === "notesInfo" ? [note(1, "雨"), note(2, "雪")] : null,
+    );
+    const settings = { deck: "D", noteType: "Yokome", copyFrom: "Kaishi", syncAfterMs: null };
+    return { call, cards: new Cards({ call } as unknown as Anki, settings) };
+  };
+
+  it("lists its own cards, newest first, as plain text", async () => {
+    const { call, cards } = setUp();
+    expect(await cards.today()).toEqual([
+      { id: 2, word: "雪", sentence: "a <雪 b" },
+      { id: 1, word: "雨", sentence: "a <雨 b" },
+    ]);
+    expect(call).toHaveBeenCalledWith("findNotes", { query: '"note:Yokome" tag:yokome added:1' });
+  });
+
+  it("deletes only a card in that list", async () => {
+    const { call, cards } = setUp();
+    expect(await cards.remove(99)).toBe(false);
+    expect(call).not.toHaveBeenCalledWith("deleteNotes", expect.anything());
+    expect(await cards.remove(2)).toBe(true);
+    expect(call).toHaveBeenCalledWith("deleteNotes", { notes: [2] });
+  });
+
+  it("does not unescape twice", () => {
+    expect(plainText("&amp;lt;")).toBe("&lt;");
   });
 });

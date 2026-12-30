@@ -1,4 +1,4 @@
-import type { CardRequest, CardState } from "../../shared/cards.ts";
+import type { CardRequest, CardState, MadeCard } from "../../shared/cards.ts";
 import type { Entry } from "../../shared/dictionary.ts";
 import type { Cue } from "../../shared/protocol.ts";
 import { quote, type Anki } from "./anki.ts";
@@ -79,7 +79,15 @@ export function fill(
 
 export class DuplicateError extends Error {}
 
+/** The text of a field, without the markup that `fill` gave it. */
+export const plainText = (html: string) =>
+  html
+    .replace(/<br\s*\/?>/g, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(lt|gt|quot|amp);/g, (_, name: "lt" | "gt" | "quot" | "amp") => ({ lt: "<", gt: ">", quot: '"', amp: "&" })[name]);
+
 interface NoteInfo {
+  noteId: number;
   modelName: string;
   fields: Record<string, { value: string }>;
 }
@@ -114,6 +122,29 @@ export class Cards {
       if (same.some((note) => note.modelName === noteType)) return "made";
       return same.length > 0 ? "known" : "none";
     });
+  }
+
+  /** The cards made today, newest first. Anki decides when a day starts. */
+  async today(): Promise<MadeCard[]> {
+    const query = `${quote("note", this.#settings.noteType)} tag:yokome added:1`;
+    const ids = await this.#anki.call<number[]>("findNotes", { query });
+    const notes = ids.length > 0 ? await this.#anki.call<NoteInfo[]>("notesInfo", { notes: ids }) : [];
+    const value = (note: NoteInfo, field: string) => plainText(note.fields[field]?.value ?? "");
+    return notes
+      .map((note) => ({ id: note.noteId, word: value(note, this.#fields.word), sentence: value(note, this.#fields.sentence) }))
+      .sort((a, b) => b.id - a.id);
+  }
+
+  /** Deletes a card, but only one that is in today's list. False when it isn't. */
+  remove(id: number): Promise<boolean> {
+    const removing = this.#last.then(async () => {
+      if (!(await this.today()).some((card) => card.id === id)) return false;
+      await this.#anki.call("deleteNotes", { notes: [id] });
+      this.#syncLater();
+      return true;
+    });
+    this.#last = removing.catch(() => {});
+    return removing;
   }
 
   make(entry: Entry, scene: Scene, request: CardRequest): Promise<void> {
