@@ -15,5 +15,6 @@ export function pageDefaults(env: Record<string, string | undefined>, warn = con
     font: read("DEFAULT_FONT", FONT_IDS, BUILT_IN.font),
     autoFollow: flag("AUTO_FOLLOW", BUILT_IN.autoFollow),
     keyboard: flag("KEYBOARD_SHORTCUTS", BUILT_IN.keyboard),
+    sidePanel: flag("SIDE_PANEL", BUILT_IN.sidePanel),
   };
 }

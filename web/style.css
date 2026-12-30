@@ -109,6 +109,8 @@ h1, #detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .links { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: 0.8125rem; }
 .links label { display: flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; white-space: nowrap; cursor: pointer; }
 .links button { white-space: nowrap; text-decoration: underline; text-decoration-color: var(--dust); text-underline-offset: 0.3em; }
+/* Only the widest layout has a panel to close. */
+#panel { display: none; }
 #connection { align-self: center; min-width: 3.25rem; color: var(--dust); }
 #connection[data-state="paused"] { color: var(--yellow); }
 #connection[data-state="offline"] { color: var(--pink); }
@@ -377,4 +379,10 @@ kbd { font: inherit; padding: 0 0.4rem; border: 1px solid var(--rule); }
   #words li + li { border-top: 1px solid var(--rule); }
   #words button { display: flex; align-items: baseline; gap: 1rem; width: 100%; padding: 0.5rem var(--edge); text-align: left; font: 600 1.375rem/1.5 var(--line-font); }
   #words small { color: var(--dust); font: 400 0.875rem var(--text-font); }
+
+  body:not(.idle) #panel { display: block; }
+  /* Closed: the script takes the whole width, and a definition covers it until closed. */
+  body.no-side:not(.idle) { grid-template: "header" auto "line" auto "main" minmax(0, 1fr) "footer" auto / minmax(0, 1fr); }
+  body.no-side:not(.idle) :is(#still, #words, #side-divider) { display: none; }
+  body.no-side:not(.idle) #lookup { grid-area: main; z-index: 3; border-left: 0; }
 }

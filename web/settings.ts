@@ -56,3 +56,23 @@ export function saveAutoFollow(on: boolean): void {
     // As above, it then lasts until reload.
   }
 }
+
+const SIDE_KEY = "yokome-side";
+
+/** Whether the panel beside the script is open. */
+export function loadSidePanel(fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(SIDE_KEY);
+    return saved === null ? fallback : saved !== "closed";
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveSidePanel(open: boolean): void {
+  try {
+    localStorage.setItem(SIDE_KEY, open ? "open" : "closed");
+  } catch {
+    // As above, it then lasts until reload.
+  }
+}

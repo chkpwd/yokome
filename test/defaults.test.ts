@@ -8,8 +8,8 @@ describe("page defaults from the environment", () => {
   });
 
   it("can all be changed", () => {
-    const env = { DEFAULT_THEME: "Mocha", DEFAULT_FONT: "round", AUTO_FOLLOW: "false", KEYBOARD_SHORTCUTS: "false" };
-    expect(pageDefaults(env)).toEqual({ theme: "mocha", font: "round", autoFollow: false, keyboard: false });
+    const env = { DEFAULT_THEME: "Mocha", DEFAULT_FONT: "round", AUTO_FOLLOW: "false", KEYBOARD_SHORTCUTS: "false", SIDE_PANEL: "false" };
+    expect(pageDefaults(env)).toEqual({ theme: "mocha", font: "round", autoFollow: false, keyboard: false, sidePanel: false });
   });
 
   it("report and ignore a mistake", () => {

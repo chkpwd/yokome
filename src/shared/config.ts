@@ -8,6 +8,8 @@ export interface PageDefaults {
   font: (typeof FONT_IDS)[number];
   autoFollow: boolean;
   keyboard: boolean;
+  /** Whether the picture and words are beside the script on wide screens. */
+  sidePanel: boolean;
 }
 
-export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true };
+export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true };
