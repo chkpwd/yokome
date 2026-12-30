@@ -3,10 +3,11 @@ import { positionAt, type Command, type Cue, type Player, type PlayersMessage, t
 import { activeAt, formatTime, lastStarted, LEAD_IN_MS, lineToPlay } from "./cues.ts";
 import { hasDictionaries, openDictionaries, refresh as refreshDictionaries } from "./dictionaries.ts";
 import { $, element, getJson } from "./dom.ts";
+import { toFollow } from "./follow.ts";
 import { setUpFonts } from "./fonts.ts";
 import { fitLine, setUpLayout } from "./layout.ts";
 import { closeLookup, lookUp, lookupOpen, setUpLookup, tappedIndex } from "./lookup.ts";
-import { chooseTrack, load, save } from "./settings.ts";
+import { chooseTrack, load, loadAutoFollow, save, saveAutoFollow } from "./settings.ts";
 
 const ui = {
   title: $("title"),
@@ -30,11 +31,15 @@ const ui = {
   earlier: $("earlier"),
   offset: $("offset"),
   later: $("later"),
-  switch: $("switch"),
+  stop: $("stop"),
+  auto: $<HTMLInputElement>("auto"),
 };
 
 let players: Player[] = [];
 let chosenId: string | null = null;
+let autoFollow = loadAutoFollow();
+/** Set by Stop, until something is picked. */
+let stopped = false;
 let player: Player | null = null;
 let tracks: Track[] = [];
 let cues: Cue[] = [];
@@ -107,8 +112,12 @@ function receive(message: PlayersMessage): void {
   players = message.players;
   jellyfinOk = message.jellyfinOk;
 
-  const stillThere = players.find((candidate) => candidate.id === chosenId);
-  const next = stillThere ?? (players.length === 1 ? players[0]! : null);
+  update();
+}
+
+/** Moves to whichever player should be shown now. */
+function update(): void {
+  const next = toFollow(players, chosenId, autoFollow && !stopped);
   const changed = next?.id !== player?.id || next?.itemId !== player?.itemId;
   player = next;
   if (changed) void open();
@@ -214,12 +223,19 @@ ui.track.addEventListener("change", () => {
   void show(track.index);
 });
 
-ui.switch.addEventListener("click", () => {
+ui.stop.addEventListener("click", () => {
+  stopped = true;
   chosenId = null;
-  player = null;
-  void open();
-  render();
-  showState();
+  update();
+});
+
+ui.auto.checked = autoFollow;
+ui.auto.addEventListener("change", () => {
+  autoFollow = ui.auto.checked;
+  saveAutoFollow(autoFollow);
+  if (autoFollow) stopped = false;
+  else chosenId = player?.id ?? chosenId; // what is on screen stays
+  update();
 });
 
 // --- Timing control -------------------------------------------------------
@@ -282,7 +298,7 @@ function showStill(image: HTMLImageElement, of: Player | null): void {
 }
 
 function render(): void {
-  const choosing = !player && players.length > 1;
+  const choosing = !player && players.length > 0;
   setText(ui.title, player?.title ?? "Yokome");
   setText(ui.detail, player ? [player.detail, player.device].filter(Boolean).join(" · ") : "");
   setText(
@@ -313,7 +329,7 @@ function render(): void {
     ui.transcript.dataset.controllable = String(player?.controllable ?? false);
     for (const row of rows) row.querySelector("button")!.disabled = !player?.controllable;
   }
-  ui.switch.hidden = players.length < 2 || choosing;
+  ui.stop.hidden = !player;
   ui.players.hidden = !choosing;
   if (choosing) {
     ui.players.replaceChildren(
@@ -326,11 +342,9 @@ function render(): void {
         const what = [candidate.title, candidate.detail].filter(Boolean).join(" · ");
         button.append(still, element("div", "", element("strong", "", candidate.device), element("span", "", what)));
         button.addEventListener("click", () => {
+          stopped = false;
           chosenId = candidate.id;
-          player = players.find((current) => current.id === candidate.id) ?? null;
-          void open();
-          render();
-          showState();
+          update();
         });
         return button;
       }),
