@@ -2,6 +2,7 @@ import type { Entry, Lookup, Pitch } from "../src/shared/dictionary.ts";
 import { addCardButtons, type Scene } from "./cards.ts";
 import { $, button, element, getJson } from "./dom.ts";
 import { glossary } from "./glossary.ts";
+import { loadWords, saveWords, withWord, type Looked } from "./history.ts";
 import { dropsAfterEnd, highMorae, morae } from "./pitch.ts";
 
 const panel = $("lookup");
@@ -17,6 +18,8 @@ interface Options {
   mark: (start: number, end: number) => void;
   /** A word from the list of earlier ones is being shown again. */
   onReopen: () => void;
+  /** Plays a line of the video that is on, given where it starts. */
+  play: (atMs: number) => void;
   onClose: (resume: boolean) => void;
 }
 
@@ -32,6 +35,11 @@ let options: Options;
 let current: { text: string; start: number; end: number } | null = null;
 let history: Shown[] = [];
 let request = 0;
+let saved: Looked[] = loadWords();
+/** Words of this visit, which can still have a card made. */
+const visit = new Map<string, Shown>();
+/** The video that can be jumped around in, if any. */
+let playable: string | null = null;
 
 export function setUpLookup(given: Options): void {
   options = given;
@@ -40,6 +48,14 @@ export function setUpLookup(given: Options): void {
     history.pop();
     show(history.at(-1)!);
   });
+  $("words-clear").addEventListener("click", () => {
+    if (!confirm("Forget all looked up words?")) return;
+    saved = [];
+    visit.clear();
+    saveWords(saved);
+    drawWords();
+  });
+  drawWords();
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeLookup(true);
   });
@@ -78,7 +94,10 @@ export function tappedIndex(line: HTMLElement, { clientX: x, clientY: y }: Mouse
   return null;
 }
 
-export async function lookUp(text: string, index: number, scene: Scene | null): Promise<void> {
+/** Where a tapped line comes from, to remember with the word. */
+export type Origin = Pick<Looked, "itemId" | "title" | "atMs">;
+
+export async function lookUp(text: string, index: number, scene: Scene | null, origin: Origin | null): Promise<void> {
   // A second tap on the same word asks for exactly the part that was tapped.
   const again = current?.text === text && index >= current.start && index < current.end;
   const mine = ++request;
@@ -104,7 +123,7 @@ export async function lookUp(text: string, index: number, scene: Scene | null): 
     if (found) {
       const shown = { found, scene, inLine: true };
       history = [shown];
-      remember(shown);
+      if (origin) remember(shown, text, origin);
       show(shown);
     } else message("No dictionary has this word.");
   } catch {
@@ -112,26 +131,63 @@ export async function lookUp(text: string, index: number, scene: Scene | null): 
   }
 }
 
-/** Keeps the words of this visit, newest first, for the wide layout. */
-function remember(shown: Shown): void {
+function remember(shown: Shown, line: string, origin: Origin): void {
   const [entry] = shown.found.entries;
   if (!entry) return;
-  const list = words.querySelector("ul")!;
-  const known = [...list.children].find((item) => (item as HTMLElement).dataset.word === entry.expression);
-  known?.remove();
-  const again = button(entry.expression, () => {
-    options.onReopen();
-    request++;
-    history = [shown];
-    panel.hidden = false;
-    show(shown);
-  });
-  if (entry.reading !== entry.expression) again.append(element("small", "", entry.reading));
-  const item = element("li", "", again);
-  item.dataset.word = entry.expression;
-  list.prepend(item);
-  while (list.children.length > 100) list.lastElementChild!.remove();
-  words.querySelector("p")!.hidden = true;
+  visit.set(entry.expression, shown);
+  saved = withWord(saved, { word: entry.expression, reading: entry.reading, line, ...origin });
+  saveWords(saved);
+  drawWords();
+}
+
+/** Lets the words from the video that is on be played from. */
+export function setPlayable(itemId: string | null): void {
+  if (itemId === playable) return;
+  playable = itemId;
+  drawWords();
+}
+
+/** The list beside the script on wide screens, newest first. */
+function drawWords(): void {
+  words.querySelector("p")!.hidden = saved.length > 0;
+  $("words-clear").hidden = saved.length === 0;
+  words.querySelector("ul")!.replaceChildren(
+    ...saved.map((looked) => {
+      const again = button(looked.word, () => void reopen(looked));
+      if (looked.reading !== looked.word) again.append(element("small", "", looked.reading));
+      again.title = `${looked.title}\n${looked.line}`;
+      const item = element("li", "", again);
+      if (looked.itemId === playable) {
+        const play = button("▶", () => options.play(looked.atMs), "play-line");
+        play.setAttribute("aria-label", `Play the line with ${looked.word}`);
+        item.append(play);
+      }
+      return item;
+    }),
+  );
+}
+
+async function reopen(looked: Looked): Promise<void> {
+  options.onReopen();
+  const mine = ++request;
+  panel.hidden = false;
+  let shown = visit.get(looked.word);
+  if (!shown) {
+    history = [];
+    back.hidden = true;
+    results.replaceChildren();
+    try {
+      const found = await getJson<Lookup | null>(`/api/lookup?${new URLSearchParams({ text: looked.word, exact: "1" })}`);
+      if (mine !== request) return;
+      if (!found) return message("No dictionary has this word.");
+      shown = { found, scene: null, inLine: false };
+    } catch {
+      if (mine === request) message("Couldn't look this up. Try again.");
+      return;
+    }
+  }
+  history = [shown];
+  show(shown);
 }
 
 async function follow(word: string): Promise<void> {

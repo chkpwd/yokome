@@ -59,6 +59,7 @@ These set how the page starts out. What somebody then picks in a browser is reme
 | `AUTO_FOLLOW` | `false` to ask which video to show instead of showing the only one. Default `true`. |
 | `KEYBOARD_SHORTCUTS` | `false` to turn the keys off. Default `true`. This one can't be changed in the browser. |
 | `SIDE_PANEL` | `false` to start with the panel beside the script closed. Default `true`. |
+| `LISTENING_MODE` | `true` to start with the lines hidden until tapped. Default `false`. |
 
 ## Subtitles
 
@@ -88,8 +89,13 @@ On a computer, the keyboard works too:
 | Space | Pause or play |
 | `f` | Back to current line |
 | `s` | Hide or show the side panel |
+| `b` | Listening mode |
 | `[` `]` | Show lines earlier or later |
 | Esc | Close a definition |
+
+Tick "Listening" to practise by ear: the lines are blurred until you tap one, and a second tap looks a word up.
+
+The words you look up are listed beside the script on a computer or tablet, and the browser keeps the last 200. Tap one to see it again, or ▶ to play its line while that video is on. "Add to Anki" is only offered for words looked up since the page was opened.
 
 On a computer or tablet, "Hide panel" gives the script the whole width. Definitions then open over it.
 

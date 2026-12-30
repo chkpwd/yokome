@@ -16,5 +16,6 @@ export function pageDefaults(env: Record<string, string | undefined>, warn = con
     autoFollow: flag("AUTO_FOLLOW", BUILT_IN.autoFollow),
     keyboard: flag("KEYBOARD_SHORTCUTS", BUILT_IN.keyboard),
     sidePanel: flag("SIDE_PANEL", BUILT_IN.sidePanel),
+    listening: flag("LISTENING_MODE", BUILT_IN.listening),
   };
 }

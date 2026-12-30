@@ -76,3 +76,23 @@ export function saveSidePanel(open: boolean): void {
     // As above, it then lasts until reload.
   }
 }
+
+const LISTENING_KEY = "yokome-listening";
+
+/** Whether the lines are hidden until tapped. */
+export function loadListening(fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(LISTENING_KEY);
+    return saved === null ? fallback : saved === "on";
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveListening(on: boolean): void {
+  try {
+    localStorage.setItem(LISTENING_KEY, on ? "on" : "off");
+  } catch {
+    // As above, it then lasts until reload.
+  }
+}
