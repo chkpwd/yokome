@@ -61,6 +61,7 @@ These set how the page starts out. What somebody then picks in a browser is reme
 | `SIDE_PANEL` | `false` to start with the panel beside the script closed. Default `true`. |
 | `LISTENING_MODE` | `true` to start with the lines hidden until tapped. Default `false`. |
 | `SCENE_FRAME` | `true` to show the moment of the current line in place of the episode picture. Default `false`. |
+| `MARK_WORDS` | `true` to underline words you have not studied in Anki. Default `false`. |
 
 ## Subtitles
 
@@ -121,6 +122,10 @@ Clips are cut from the original file through Jellyfin with ffmpeg. A 4K file can
 The picture in the side panel can follow the current line: tick it under "Style". Each new line has ffmpeg read the video over the network, one picture at a time, so it is off unless you want it.
 
 On a computer or tablet, "Today's cards" in the side panel lists what Yokome added since Anki's day began. "Undo" deletes that card, along with any reviews of it.
+
+## Words you haven't studied
+
+With "Underline words you haven't studied in Anki" ticked under "Style", words get a dotted underline unless their card, in the Yokome or Kaishi note type, has been studied at least once. It needs Anki and a dictionary. Particles and other very short kana are left alone, and since Japanese has no spaces, some words will be split wrongly. The list of studied words is read every five minutes at most.
 
 ## How sync works
 

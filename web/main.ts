@@ -10,9 +10,10 @@ import { showFrame } from "./frame.ts";
 import { fitLine, setUpLayout } from "./layout.ts";
 import { setUpThemes } from "./themes.ts";
 import { setUpToday } from "./today.ts";
+import { joined, pieces, type Range } from "./marks.ts";
 import { closeLookup, lookUp, lookupOpen, setPlayable, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
-import { chooseTrack, load, loadAutoFollow, loadListening, loadSceneFrame, loadSidePanel, save, saveAutoFollow, saveListening, saveSceneFrame, saveSidePanel } from "./settings.ts";
+import { chooseTrack, load, loadAutoFollow, loadListening, loadMarkWords, loadSceneFrame, loadSidePanel, save, saveAutoFollow, saveListening, saveMarkWords, saveSceneFrame, saveSidePanel } from "./settings.ts";
 
 const ui = {
   title: $("title"),
@@ -40,6 +41,7 @@ const ui = {
   auto: $<HTMLInputElement>("auto"),
   panel: $("panel"),
   sceneFrame: $<HTMLInputElement>("scene-frame"),
+  markWords: $<HTMLInputElement>("mark-words"),
   listening: $<HTMLInputElement>("listening"),
 };
 
@@ -186,6 +188,7 @@ async function show(index: number): Promise<void> {
     setCues(found);
     notice = cues.length > 0 ? "" : "This track is empty.";
     render();
+    void loadMarks();
   } catch {
     if (mine === request) retry("Couldn't load this subtitle track.", () => show(index));
   }
@@ -415,6 +418,46 @@ ui.sceneFrame.addEventListener("change", () => {
   showStill(ui.still, player);
 });
 
+// --- Words not studied yet ------------------------------------------------
+
+let markWords = BUILT_IN.markWords;
+/** For each line of the track, where its unstudied words are. */
+let unstudied: Range[][] = [];
+
+/** Writes a text into an element, with its unstudied words underlined. */
+function underline(into: HTMLElement, text: string, ranges: Range[]): void {
+  into.replaceChildren(...pieces(text, ranges).map((part) => (part.marked ? element("span", "unstudied", part.text) : part.text)));
+}
+
+function drawMarks(): void {
+  rows.forEach((row, index) => underline(row.querySelector("p")!, cues[index]!.text, unstudied[index] ?? []));
+  // The line at the top is drawn again on the next frame, unless a word is being looked up in it.
+  if (!lookupOpen()) lineShown = [];
+}
+
+/** Asked for after the lines, which mustn't wait for it. */
+async function loadMarks(): Promise<void> {
+  unstudied = [];
+  const mine = request;
+  if (!markWords || !player || cues.length === 0) return drawMarks();
+  try {
+    const found = await getJson<Range[][] | null>(
+      `/api/players/${player.id}/tracks/${Number(ui.track.value)}/unstudied?item=${player.itemId}`,
+    );
+    if (mine !== request || !markWords) return;
+    unstudied = found ?? [];
+    drawMarks();
+  } catch {
+    // The lines stay without underlines.
+  }
+}
+
+ui.markWords.addEventListener("change", () => {
+  markWords = ui.markWords.checked;
+  saveMarkWords(markWords);
+  void loadMarks();
+});
+
 // --- The line being said --------------------------------------------------
 
 /** The latest lines to be said, which stay up in the pause after them. */
@@ -425,8 +468,8 @@ let lineShown: number[] = [];
 function showLine(indexes: number[]): void {
   if (indexes.join() === lineShown.join() && ui.line.querySelector("mark") === null) return;
   lineShown = indexes;
-  const text = indexes.map((index) => cues[index]!.text).join("\n");
-  ui.line.textContent = text;
+  const texts = indexes.map((index) => cues[index]!.text);
+  underline(ui.line, texts.join("\n"), joined(texts, indexes.map((index) => unstudied[index] ?? [])));
   showRevealed();
   fitLine();
   ui.line.scrollTop = 0;
@@ -483,6 +526,7 @@ function setCues(next: Cue[]): void {
   shown = [];
   spoken = [];
   revealed.clear();
+  unstudied = [];
   showLine([]);
   centred = -1;
   setFollowing(true);
@@ -694,6 +738,8 @@ async function start(): Promise<void> {
   setListening(loadListening(defaults.listening));
   sceneFrame = loadSceneFrame(defaults.sceneFrame);
   ui.sceneFrame.checked = sceneFrame;
+  markWords = loadMarkWords(defaults.markWords);
+  ui.markWords.checked = markWords;
   $("keys").hidden = !keyboard;
   connect();
 }

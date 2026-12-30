@@ -142,6 +142,7 @@ h1, #detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idle :is(#line-divider, #side-divider), #line[hidden] ~ #line-divider { display: none; }
 /* Listening mode: the words are there to be tapped, but not read. */
 .listening :is(#line:not(.revealed), #transcript li:not(.revealed) p) { filter: blur(0.4em); -webkit-user-select: none; user-select: none; }
+.unstudied { text-decoration: underline dotted var(--dust); text-underline-offset: 0.3em; text-decoration-thickness: 0.1em; }
 /* 傍線, the line a teacher draws beside a word. */
 mark {
   background: none;

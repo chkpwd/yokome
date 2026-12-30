@@ -190,6 +190,31 @@ function toEntries(dictionaries: readonly Dictionary[], matches: Match[]): Entry
   });
 }
 
+/** A word of a line, and the dictionary forms it could be. */
+export interface Word {
+  start: number;
+  length: number;
+  forms: string[];
+}
+
+/** Splits one line into the words a dictionary knows, taking the longest from each place. */
+export function words(dictionaries: readonly Dictionary[], line: string): Word[] {
+  const found: Word[] = [];
+  let end = 0;
+  for (const { index, segment, isWordLike } of segmenter.segment(line)) {
+    if (index < end || !isWordLike) continue;
+    const all = scan(dictionaries, line.slice(index));
+    const likely = all.filter((match) => !isCoincidence(match, segment.length));
+    const matches = likely.length > 0 ? likely : all;
+    if (matches.length === 0) continue;
+    const length = Math.max(...matches.map((match) => match.candidate.length));
+    const forms = matches.filter((match) => match.candidate.length === length).map((match) => match.row.expression);
+    found.push({ start: index, length, forms: [...new Set(forms)] });
+    end = index + length;
+  }
+  return found;
+}
+
 /**
  * Finds the word at `index`. A tap often lands in the middle of a word, so
  * this also tries earlier word boundaries, and keeps the longest match that

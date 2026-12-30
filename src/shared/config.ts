@@ -14,6 +14,8 @@ export interface PageDefaults {
   listening: boolean;
   /** Whether the picture shows the moment of the current line. */
   sceneFrame: boolean;
+  /** Whether words not studied in Anki are underlined. */
+  markWords: boolean;
 }
 
-export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true, listening: false, sceneFrame: false };
+export const BUILT_IN: PageDefaults = { theme: "blackboard", font: "blackboard", autoFollow: true, keyboard: true, sidePanel: true, listening: false, sceneFrame: false, markWords: false };
