@@ -317,7 +317,25 @@ dialog h3 { padding: 1.5rem var(--edge) 0.5rem; font-size: 0.875rem; color: var(
 #keys { padding-bottom: 1.5rem; }
 #keys dl { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1.5rem; padding: 0 var(--edge); }
 kbd { font: inherit; padding: 0 0.4rem; border: 1px solid var(--rule); }
-@media (hover: none) and (pointer: coarse) { #keys { display: none; } }
+#help-open {
+  position: fixed;
+  right: calc(0.75rem + env(safe-area-inset-right));
+  bottom: calc(0.375rem + env(safe-area-inset-bottom));
+  z-index: 4;
+  width: 2.25rem;
+  min-height: 2.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--board);
+  color: var(--dust);
+}
+/* Keeps the timing buttons clear of the ?, where the controls reach the corner. */
+body:has(#help-open:not([hidden])) .settings { padding-right: 3.25rem; }
+/* A touch screen has no keys to list. */
+@media (hover: none) and (pointer: coarse) {
+  #help-open { display: none; }
+  body:has(#help-open:not([hidden])) .settings { padding-right: 0; }
+}
 .sample { font-size: 1.625rem; font-weight: 600; line-height: 1.4; }
 .name { grid-column: 2; color: var(--dust); font-size: 0.875rem; }
 .name b { color: var(--chalk); font-weight: 400; margin-right: 0.5rem; }

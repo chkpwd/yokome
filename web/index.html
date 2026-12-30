@@ -123,8 +123,13 @@
       <label class="option"><input id="scene-frame" type="checkbox" /> Show the moment of the current line beside the script</label>
       <h3>Words</h3>
       <label class="option"><input id="mark-words" type="checkbox" /> Underline words you haven't studied in Anki</label>
-      <section id="keys">
-        <h3>Keyboard</h3>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <div class="head">
+        <h2 id="help-title">Hotkeys</h2>
+        <button id="help-close" type="button">Done</button>
+      </div>
+      <div id="keys">
         <dl>
           <dt><kbd>j</kbd> <kbd>l</kbd></dt><dd>Next line</dd>
           <dt><kbd>k</kbd> <kbd>h</kbd></dt><dd>Previous line</dd>
@@ -134,10 +139,12 @@
           <dt><kbd>s</kbd></dt><dd>Hide or show the side panel</dd>
           <dt><kbd>b</kbd></dt><dd>Listening mode</dd>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Lines earlier or later</dd>
-          <dt><kbd>Esc</kbd></dt><dd>Close a definition</dd>
+          <dt><kbd id="help-combination"></kbd></dt><dd>Show this list</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close a definition or this list</dd>
         </dl>
-      </section>
+      </div>
     </dialog>
+    <button id="help-open" type="button" aria-label="Keyboard shortcuts" hidden>?</button>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
