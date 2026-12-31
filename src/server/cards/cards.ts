@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { CardRequest, CardState, MadeCard } from "../../shared/cards.ts";
 import type { Entry } from "../../shared/dictionary.ts";
 import type { Cue } from "../../shared/protocol.ts";
@@ -15,6 +16,7 @@ const FIELDS = {
   sentence: "Sentence",
   sentenceFurigana: "Sentence Furigana",
   audio: "Sentence Audio",
+  wordAudio: "Word Audio",
   picture: "Picture",
   source: "Notes",
   pitch: "Pitch Accent",
@@ -30,6 +32,8 @@ export interface CardSettings {
   fields?: Partial<Record<keyof typeof FIELDS, string>>;
   /** How long after the last card to sync with AnkiWeb, or null for never. */
   syncAfterMs: number | null;
+  /** Fetches a recording of the word, or leaves cards without one. */
+  wordAudio?: (word: string, reading: string) => Promise<Buffer | null>;
 }
 
 export interface Scene {
@@ -56,7 +60,7 @@ export function fill(
   entry: Entry,
   lines: string,
   request: Pick<CardRequest, "start" | "length">,
-  media: { audio: string; picture: string; source: string },
+  media: { audio: string; picture: string; source: string; wordAudio?: string },
 ): Content {
   const html = (text: string) => escapeHtml(text).replace(/\n/g, "<br>");
   const before = html(lines.slice(0, request.start));
@@ -72,6 +76,7 @@ export function fill(
     sentence: before + bold(surface) + after,
     sentenceFurigana: before + bold(furiganaInText(surface, entry.expression, entry.reading)) + after,
     audio: `[sound:${media.audio}]`,
+    wordAudio: media.wordAudio ? `[sound:${media.wordAudio}]` : "",
     picture: `<img src="${media.picture}">`,
     source: escapeHtml(media.source),
     pitch: entry.pitches.map(({ position }) => escapeHtml(`${entry.reading} [${position}]`)).join(", "),
@@ -181,17 +186,25 @@ export class Cards {
 
     const startMs = Math.min(...scene.cues.map((cue) => cue.startMs)) + request.offsetMs;
     const endMs = Math.max(...scene.cues.map((cue) => cue.endMs)) + request.offsetMs;
-    const [sound, picture] = await Promise.all([
+    const [sound, picture, spoken] = await Promise.all([
       audioClip(scene.source, scene.audioTrack, startMs - MARGIN_MS, endMs + MARGIN_MS),
       still(scene.source, (startMs + endMs) / 2),
+      this.#settings.wordAudio?.(entry.expression, entry.reading) ?? null,
     ]);
     const name = `yokome-${scene.itemId}-${Math.round(startMs)}`;
     const media = { audio: `${name}.mp3`, picture: `${name}.jpg` };
     await this.#anki.call("storeMediaFile", { filename: media.audio, data: sound.toString("base64") });
     await this.#anki.call("storeMediaFile", { filename: media.picture, data: picture.toString("base64") });
+    let wordAudio: string | undefined;
+    if (spoken) {
+      // Named for the word, so that every card of it shares the file.
+      const id = createHash("sha256").update(`${entry.expression}\n${entry.reading}`).digest("hex").slice(0, 16);
+      wordAudio = `yokome-word-${id}.mp3`;
+      await this.#anki.call("storeMediaFile", { filename: wordAudio, data: spoken.toString("base64") });
+    }
 
     const lines = scene.cues.map((cue) => cue.text).join("\n");
-    const content = fill(entry, lines, request, { ...media, source: `${scene.title} · ${describeTime(startMs)}` });
+    const content = fill(entry, lines, request, { ...media, wordAudio, source: `${scene.title} · ${describeTime(startMs)}` });
     const fields: Record<string, string> = {};
     for (const [role, field] of Object.entries(this.#fields)) {
       if (fieldNames.includes(field)) fields[field] = content[role as keyof Content];
