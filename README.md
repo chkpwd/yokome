@@ -43,7 +43,8 @@ Open it on your phone, then play something on the TV.
 | `ANKI_NOTE_TYPE` | The note type for new cards. Default `Yokome`. |
 | `ANKI_COPY_FROM` | The note type to copy if that one doesn't exist yet. Default `Kaishi 1.5k`. |
 | `BAZARR_URL`, `BAZARR_API_KEY` | Where Bazarr is, to find missing subtitles. Off unless both are set. |
-| `ANKI_FIELDS` | Other field names, as JSON such as `{"word":"Expression","audio":"SentenceAudio"}`. The names on the left are `word`, `reading`, `meaning`, `wordFurigana`, `sentence`, `sentenceFurigana`, `audio`, `picture`, `source`, `pitch` and `frequency`. |
+| `WORD_AUDIO` | `true` to add a recording of the word to each card, from JapanesePod101. The word and its reading are sent there. Off by default. |
+| `ANKI_FIELDS` | Other field names, as JSON such as `{"word":"Expression","audio":"SentenceAudio"}`. The names on the left are `word`, `reading`, `meaning`, `wordFurigana`, `sentence`, `sentenceFurigana`, `audio`, `wordAudio`, `picture`, `source`, `pitch` and `frequency`. |
 | `ANKI_SYNC` | `true` syncs Anki with AnkiWeb one minute after the last new card. |
 | `PREPARE_LIBRARY` | Hours such as `1-7` in which to prepare the subtitles of the whole library. Off by default. See [Subtitles](#subtitles). |
 | `TZ` | Time zone for those hours, such as `Europe/Berlin`. Default UTC. |

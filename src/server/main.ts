@@ -5,6 +5,7 @@ import { createApp } from "./app.ts";
 import { Bazarr } from "./bazarr.ts";
 import { Anki } from "./cards/anki.ts";
 import { Cards } from "./cards/cards.ts";
+import { pronunciation } from "./cards/pronunciation.ts";
 import { pageDefaults } from "./defaults.ts";
 import { Library } from "./dictionary/library.ts";
 import { Jellyfin } from "./jellyfin.ts";
@@ -43,6 +44,7 @@ const cards = env.ANKI_URL
       copyFrom: env.ANKI_COPY_FROM ?? "Kaishi 1.5k",
       fields: env.ANKI_FIELDS ? JSON.parse(env.ANKI_FIELDS) : undefined,
       syncAfterMs: env.ANKI_SYNC === "true" ? 60_000 : null,
+      wordAudio: env.WORD_AUDIO === "true" ? pronunciation : undefined,
     })
   : null;
 const bazarr = env.BAZARR_URL && env.BAZARR_API_KEY ? new Bazarr(env.BAZARR_URL, env.BAZARR_API_KEY) : null;

@@ -140,3 +140,10 @@ describe("today's cards", () => {
     expect(plainText("&amp;lt;")).toBe("&lt;");
   });
 });
+
+it("puts the word's sound in its own field, or leaves it empty", () => {
+  const media = { audio: "s.mp3", picture: "p.jpg", source: "x" };
+  const content = fill(entry("雨", "あめ"), "雨だ", { start: 0, length: 1 }, { ...media, wordAudio: "w.mp3" });
+  expect([content.wordAudio, content.audio]).toEqual(["[sound:w.mp3]", "[sound:s.mp3]"]);
+  expect(fill(entry("雨", "あめ"), "雨だ", { start: 0, length: 1 }, media).wordAudio).toBe("");
+});
