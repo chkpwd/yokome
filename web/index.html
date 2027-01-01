@@ -19,6 +19,7 @@
           <span id="connection" role="status" data-state="connecting">Connecting</span>
           <button id="dictionaries-open" type="button">Dictionaries</button>
           <button id="fonts-open" type="button">Style</button>
+          <button id="saved-open" type="button" hidden>Saved lines</button>
           <button id="stop" type="button" hidden aria-label="Stop following this video">Stop</button>
           <button id="panel" type="button" aria-expanded="true">Hide panel</button>
           <label><input id="auto" type="checkbox" checked /> Auto-follow</label>
@@ -84,6 +85,9 @@
         <button id="forward" type="button" aria-label="Next line">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h2v14h-2zM5 5v14l10-7z" /></svg>
         </button>
+        <button id="save-line" type="button" aria-label="Save line for later" aria-pressed="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M6 4h12v16l-6-4.5L6 20z" /></svg>
+        </button>
       </div>
       <div class="settings">
         <select id="track" aria-label="Subtitles"></select>
@@ -124,6 +128,15 @@
       <h3>Words</h3>
       <label class="option"><input id="mark-words" type="checkbox" /> Underline words you haven't studied in Anki</label>
     </dialog>
+    <dialog id="saved" aria-labelledby="saved-title">
+      <div class="head">
+        <h2 id="saved-title">Saved lines</h2>
+        <button id="saved-close" type="button">Done</button>
+      </div>
+      <p id="saved-empty">No saved lines.</p>
+      <div id="saved-list"></div>
+      <button id="saved-clear" type="button" hidden>Clear saved lines</button>
+    </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <div class="head">
         <h2 id="help-title">Hotkeys</h2>
@@ -138,6 +151,7 @@
           <dt><kbd>f</kbd></dt><dd>Back to current line</dd>
           <dt><kbd>s</kbd></dt><dd>Hide or show the side panel</dd>
           <dt><kbd>b</kbd></dt><dd>Listening mode</dd>
+          <dt><kbd>m</kbd></dt><dd>Save line for later</dd>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Lines earlier or later</dd>
           <dt><kbd id="help-combination"></kbd></dt><dd>Show this list</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close a definition or this list</dd>
