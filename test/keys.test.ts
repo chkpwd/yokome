@@ -9,6 +9,10 @@ describe("keyboard shortcuts", () => {
     expect([press("j"), press("k"), press("l"), press("h")]).toEqual(["forward", "back", "forward", "back"]);
   });
 
+  it("save a line with m, as Vim sets a mark", () => {
+    expect(press("m")).toBe("save");
+  });
+
   it("leave the browser's shortcuts alone", () => {
     expect(press("r", { ctrlKey: true })).toBeNull();
     expect(press("f", { metaKey: true })).toBeNull();

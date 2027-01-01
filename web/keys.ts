@@ -1,4 +1,4 @@
-export type Action = "back" | "replay" | "forward" | "playpause" | "follow" | "earlier" | "later" | "panel" | "listening";
+export type Action = "back" | "replay" | "forward" | "playpause" | "follow" | "earlier" | "later" | "panel" | "listening" | "save";
 
 /** Vim's j and k move down and up the transcript, which is forward and back in time. */
 const KEYS: Record<string, Action> = {
@@ -11,6 +11,7 @@ const KEYS: Record<string, Action> = {
   f: "follow",
   s: "panel",
   b: "listening",
+  m: "save",
   "[": "earlier",
   "]": "later",
 };

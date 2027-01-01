@@ -14,6 +14,7 @@ import { joined, pieces, type Range } from "./marks.ts";
 import { setUpHelp } from "./help.ts";
 import { closeLookup, lookUp, lookupOpen, setPlayable, setUpLookup, tappedIndex } from "./lookup.ts";
 import { actionFor, type Action } from "./keys.ts";
+import { lineSaved, setSavedPlayable, setUpSaved, toggleSaved, type SavedLine } from "./saved.ts";
 import { chooseTrack, load, loadAutoFollow, loadListening, loadMarkWords, loadSceneFrame, loadSidePanel, save, saveAutoFollow, saveListening, saveMarkWords, saveSceneFrame, saveSidePanel } from "./settings.ts";
 
 const ui = {
@@ -33,6 +34,7 @@ const ui = {
   replay: $("replay"),
   playpause: $("playpause"),
   forward: $("forward"),
+  save: $<HTMLButtonElement>("save-line"),
   controls: $("controls"),
   track: $<HTMLSelectElement>("track"),
   earlier: $("earlier"),
@@ -390,6 +392,7 @@ function render(): void {
   document.body.classList.toggle("choosing", choosing);
   showStill(ui.still, player);
   setPlayable(player?.controllable ? player.itemId : null);
+  setSavedPlayable(player?.controllable ? player.itemId : null);
   ui.find.hidden = !canFind || !player || !looked || tracks.some((track) => track.suggested);
   ui.line.hidden = !player || cues.length === 0;
   ui.controls.hidden = !player;
@@ -542,6 +545,7 @@ function showLine(indexes: number[]): void {
   const texts = indexes.map((index) => cues[index]!.text);
   underline(ui.line, texts.join("\n"), joined(texts, indexes.map((index) => unstudied[index] ?? [])));
   showRevealed();
+  showSaveButton();
   fitLine();
   ui.line.scrollTop = 0;
 }
@@ -583,6 +587,31 @@ ui.listening.addEventListener("change", () => {
   setListening(ui.listening.checked);
   saveListening(listening);
 });
+
+// --- Lines saved for later ------------------------------------------------
+
+const videoTitle = (of: Player) => [of.title, of.detail].filter(Boolean).join(" · ");
+
+function toSave(indexes: number[]): SavedLine[] {
+  if (!player) return [];
+  const { itemId } = player;
+  const title = videoTitle(player);
+  return indexes.map((index) => ({ line: cues[index]!.text, itemId, title, atMs: cues[index]!.startMs }));
+}
+
+function showSaveButton(): void {
+  const lines = toSave(lineShown);
+  ui.save.disabled = lines.length === 0;
+  ui.save.setAttribute("aria-pressed", String(lines.length > 0 && lines.every(lineSaved)));
+}
+
+function showSaved(): void {
+  toSave(cues.map((_, index) => index)).forEach((line, index) => rows[index]?.classList.toggle("saved", lineSaved(line)));
+  showSaveButton();
+}
+
+// The video plays on. Pausing for every word is what this is there to avoid.
+ui.save.addEventListener("click", () => toggleSaved(toSave(lineShown)));
 
 // --- Transcript -----------------------------------------------------------
 
@@ -628,6 +657,7 @@ function setCues(next: Cue[]): void {
   });
   ui.transcript.replaceChildren(...rows);
   showRevealed();
+  showSaved();
 }
 
 function centre(index: number): void {
@@ -680,7 +710,7 @@ function startLookup(indexes: number[], at: number): Promise<void> {
       ? { playerId: player.id, itemId: player.itemId, track, cues: indexes, offsetMs }
       : null;
   const first = cues[indexes[0]!];
-  const origin = player && first ? { itemId: player.itemId, title: [player.title, player.detail].filter(Boolean).join(" · "), atMs: first.startMs } : null;
+  const origin = player && first ? { itemId: player.itemId, title: videoTitle(player), atMs: first.startMs } : null;
   void lookUp(ui.line.textContent!, at, scene, origin);
   return paused;
 }
@@ -777,6 +807,7 @@ const press: Record<Action, () => void> = {
   earlier: () => setOffset(offsetMs - 100),
   later: () => setOffset(offsetMs + 100),
   listening: () => ui.listening.click(),
+  save: () => ui.save.click(),
   panel: () => {
     // Only where the button is, so that a key can't change what isn't on screen.
     if (ui.panel.offsetParent) ui.panel.click();
@@ -832,6 +863,10 @@ document.addEventListener("click", () => void keepAwake());
 
 setUpLayout();
 setUpToday();
+setUpSaved({
+  play: (atMs) => playLine({ startMs: atMs, endMs: atMs, text: "" }),
+  onChange: showSaved,
+});
 render();
 void start();
 void refreshDictionaries();

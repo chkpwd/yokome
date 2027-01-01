@@ -141,7 +141,7 @@ h1, #detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#line-divider:is(:hover, :active), #side-divider:is(:hover, :active))::before { background: var(--yellow); }
 .idle :is(#line-divider, #side-divider), #line[hidden] ~ #line-divider { display: none; }
 /* Listening mode: the words are there to be tapped, but not read. */
-.listening :is(#line:not(.revealed), #transcript li:not(.revealed) p) { filter: blur(0.4em); -webkit-user-select: none; user-select: none; }
+.listening :is(#line:not(.revealed), #transcript li:not(.revealed) p, #saved-list li span) { filter: blur(0.4em); -webkit-user-select: none; user-select: none; }
 .unstudied { text-decoration: underline dotted var(--dust); text-underline-offset: 0.3em; text-decoration-thickness: 0.1em; }
 /* 傍線, the line a teacher draws beside a word. */
 mark {
@@ -207,6 +207,8 @@ main { grid-area: main; position: relative; display: grid; grid-template: minmax
 #transcript li.active { color: var(--chalk); }
 #transcript li.active time { color: var(--yellow); }
 
+#transcript li.saved { box-shadow: inset 0.25rem 0 var(--yellow); }
+
 #follow, #find-subtitles, .main {
   background: var(--yellow);
   color: var(--board);
@@ -219,7 +221,7 @@ main { grid-area: main; position: relative; display: grid; grid-template: minmax
 /* --- Controls --- */
 
 footer { grid-area: footer; border-top: 1px solid var(--rule); }
-.transport { display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr; }
+.transport { display: grid; grid-template-columns: 1fr 1fr 1.6fr 1fr 1fr; }
 .transport button { min-height: 4rem; display: grid; place-items: center; }
 .transport button + button { border-left: 1px solid var(--rule); }
 .transport button:disabled { color: var(--dust); }
@@ -227,6 +229,8 @@ svg { width: 1.625rem; height: 1.625rem; fill: currentColor; }
 svg .open { fill: none; stroke: currentColor; stroke-width: 2; }
 #playpause .play, #playpause[data-paused="true"] .pause { display: none; }
 #playpause[data-paused="true"] .play { display: inline; }
+#save-line[aria-pressed="true"] { color: var(--yellow); }
+#save-line[aria-pressed="true"] .open { fill: currentColor; }
 #problem, #twice { padding: 0.75rem var(--edge); color: var(--pink); font-size: 0.875rem; line-height: 1.5; border-bottom: 1px solid var(--rule); }
 .settings { display: flex; align-items: center; border-top: 1px solid var(--rule); color: var(--dust); }
 /* iOS zooms in on selects with text smaller than 16px. */
@@ -306,6 +310,15 @@ progress::-moz-progress-bar { background: var(--yellow); }
 label.main { position: relative; cursor: pointer; }
 label.main:focus-within { outline: 2px solid var(--chalk); outline-offset: -4px; }
 #dictionary-files { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+#saved-empty { padding: 0 var(--edge); }
+#saved-list ul { list-style: none; padding: 0; }
+#saved-list li { display: flex; border-top: 1px solid var(--rule); }
+#saved-list .play { flex: 1; min-width: 0; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); align-items: baseline; padding: 0.625rem 0 0.625rem var(--edge); text-align: left; line-height: 1.5; }
+#saved-list .play:disabled { cursor: default; }
+#saved-list time { color: var(--dust); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+#saved-list span { white-space: pre-line; overflow-wrap: anywhere; }
+#saved-list .play + button, #saved-clear { padding: 0 var(--edge); color: var(--dust); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 0.3em; }
 
 .choices { border: 0; padding: 0; min-width: 0; }
 .choices label { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.25rem 1rem; align-items: center; padding: 1rem var(--edge); border-top: 1px solid var(--rule); cursor: pointer; }

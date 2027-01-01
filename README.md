@@ -15,6 +15,7 @@ Second-screen Japanese sentence mining for [Jellyfin](https://jellyfin.org). Wat
 
 - **In sync.** The transcript follows the player, and you can pause, replay a line or jump to another one from it.
 - **Your dictionaries.** Yokome reads the same dictionary files as [Yomitan](https://github.com/yomidevs/yomitan), and finds the dictionary form of conjugated words.
+- **Save now, look up later.** Put a line aside without pausing, and go through them after the episode.
 - **Cards in one tap.** A card gets the word, its meaning, the line, the sound of that line and a picture.
 - **Self-hosted.** Your phone only talks to Yokome, which keeps the Jellyfin and Anki keys to itself.
 
@@ -94,6 +95,7 @@ On a computer, the keyboard works too:
 | `f` | Back to current line |
 | `s` | Hide or show the side panel |
 | `b` | Listening mode |
+| `m` | Save line for later |
 | `[` `]` | Show lines earlier or later |
 | Esc | Close a definition |
 | ⌘ ? on a Mac, Ctrl ? elsewhere | Show this list |
@@ -101,6 +103,8 @@ On a computer, the keyboard works too:
 The "?" at the bottom right of the window opens the same list.
 
 Tick "Listening" to practise by ear: the lines are blurred until you tap one, and a second tap looks a word up.
+
+To keep watching without stopping for every word, tap the bookmark to save the current line. Nothing pauses, and a second tap takes it out again. "Saved lines" at the top lists them by video. Tap one to go back and play it while that video is on, then look up its words as usual. In listening mode the list is blurred too. The browser keeps the last 500.
 
 The words you look up are listed beside the script on a computer or tablet, and the browser keeps the last 200. Tap one to see it again, or ▶ to play its line while that video is on. "Add to Anki" is only offered for words looked up since the page was opened.
 
